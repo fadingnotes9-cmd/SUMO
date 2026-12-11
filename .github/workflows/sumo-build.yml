@@ -1,0 +1,261 @@
+# SUMO — bootstrap + build APK Android + rilis (Fase 0).
+# File ini dibuat manual sekali oleh Bagus karena GitHub App Muse tidak
+# punya izin workflows. Isi build mengikuti android-apk.yml di ci-workflows/.
+name: SUMO Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [".bootstrap/DONE"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sumo-android-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: APK Android arm64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Versi SDK/NDK mengikuti release.yml upstream yang sudah terbukti
+      # membangun proyek ini (compileSdk plugin = 36, minSdk = 24).
+      NDK_VERSION: 28.2.13676358
+      BUILD_TOOLS: 37.0.0
+      # Push tag selalu release; run manual mengikuti pilihan input.
+      BUILD_TYPE: ${{ inputs.build_type || 'release' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bootstrap pohon kerja (hanya bila .bootstrap/DONE ada)
+        run: |
+          if [ -f .bootstrap/DONE ]; then
+            set -euo pipefail
+            ls .bootstrap/part-*.b64 | sort | xargs cat | base64 -d > /tmp/sumo-tree.tar.gz
+            mkdir -p /tmp/sumo-tree && tar -xzf /tmp/sumo-tree.tar.gz -C /tmp/sumo-tree
+            # File workflow tidak bisa dipush GITHUB_TOKEN; simpan sebagai
+            # referensi di ci-workflows/ untuk dipasang manual bila perlu.
+            mkdir -p ci-workflows
+            cp -r /tmp/sumo-tree/.github/workflows/. ci-workflows/ 2>/dev/null || true
+            rm -rf /tmp/sumo-tree/.github/workflows
+            cp -a /tmp/sumo-tree/. .
+            rm -rf .bootstrap .sumo-access-test
+            git config user.name "SUMO Bootstrap"
+            git config user.email "actions@github.com"
+            git add -A
+            git commit -m "SUMO Fase 0: pohon kerja lengkap (fork + pengerasan keamanan)"
+            git push
+          else
+            echo "Tidak ada .bootstrap/DONE; lewati bootstrap."
+          fi
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Wajib: plugin account-session menjalankan mobile-sing-box/build.sh
+      # (Go + CGO) sebagai task Gradle saat build Android.
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.25.x"
+          cache-dependency-path: src-tauri/mobile-sing-box/go.sum
+
+      - name: Install Android SDK dan NDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-36" "platforms;android-37.0" \
+            "build-tools;$BUILD_TOOLS" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          # arm64 saja: HP Android modern (Bagus) hampir pasti arm64, dan
+          # satu target Rust jauh lebih cepat daripada universal 4 ABI
+          # upstream. armv7 ditambah nanti hanya bila ada HP 32-bit nyata.
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+          key: android-aarch64
+
+      - run: npm ci
+
+      # Ikon PNG (termasuk mipmap Android) digenerate dari logo SVG supaya
+      # ikon APK selalu mengikuti logo terbaru, bukan ikon warisan upstream
+      # yang mungkin tertinggal di src-tauri/icons. `tauri icon` menerima
+      # SVG langsung. Tidak fatal: bila gagal, build lanjut dengan ikon
+      # yang sudah ter-commit dan peringatan muncul di log/summary.
+      - name: Generate ikon dari public/logos/app-logo.svg
+        run: |
+          if npm run tauri -- icon public/logos/app-logo.svg; then
+            echo "Ikon digenerate dari public/logos/app-logo.svg" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::tauri icon gagal; memakai ikon ter-commit di src-tauri/icons"
+            echo "PERINGATAN: generate ikon gagal, memakai ikon ter-commit." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # src-tauri/gen/android tidak ada di repo (.gitignore), jadi selalu
+      # diinisialisasi di runner. --skip-targets-install: target Rust sudah
+      # dipasang dtolnay/rust-toolchain di atas.
+      - name: Inisialisasi proyek Android (gen/android)
+        run: |
+          if [ -d src-tauri/gen/android ]; then
+            echo "gen/android sudah ada, lewati android init"
+          else
+            npm run tauri -- android init --ci --skip-targets-install
+          fi
+
+      # beforeBuildCommand di tauri.android.conf.json menjalankan
+      # scripts/sync-android-resources.mjs (salin ikon + label aplikasi)
+      # lalu npm run build (tsc + vite) secara otomatis.
+      - name: Build APK aarch64 (tipe dari BUILD_TYPE)
+        run: |
+          args=(android build --apk --target aarch64 --ci)
+          if [ "$BUILD_TYPE" = "debug" ]; then
+            args+=(--debug)
+          fi
+          ok=0
+          for attempt in 1 2; do
+            if npm run tauri -- "${args[@]}"; then
+              ok=1
+              break
+            fi
+            echo "Build APK gagal pada percobaan $attempt, mencoba lagi..." >&2
+            sleep 20
+          done
+          if [ "$ok" -ne 1 ]; then
+            exit 1
+          fi
+          echo "APK yang dihasilkan Gradle:"
+          find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print
+
+      - name: Tandatangani dan siapkan APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          out="dist/sumo-android-arm64.apk"
+          apk_dir="src-tauri/gen/android/app/build/outputs/apk"
+
+          if [ "$BUILD_TYPE" = "debug" ]; then
+            # APK debug sudah ditandatangani debug keystore Gradle.
+            src=$(find "$apk_dir" -path '*debug*' -name '*.apk' ! -name '*-unsigned.apk' | sort | head -n 1)
+            signing="debug (Gradle debug keystore, ephemeral per runner)"
+            [ -n "$src" ] || { echo "APK debug tidak ditemukan" >&2; exit 1; }
+            cp "$src" "$out"
+          else
+            src=$(find "$apk_dir" -name '*-unsigned.apk' | sort | head -n 1)
+            [ -n "$src" ] || { echo "APK release unsigned tidak ditemukan" >&2; exit 1; }
+
+            keystore="$RUNNER_TEMP/sumo-signing.keystore"
+            trap 'rm -f "$keystore"' EXIT
+            if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+              : "${ANDROID_KEYSTORE_PASSWORD:?Secret ANDROID_KEYSTORE_PASSWORD belum diisi}"
+              : "${ANDROID_KEY_ALIAS:?Secret ANDROID_KEY_ALIAS belum diisi}"
+              : "${ANDROID_KEY_PASSWORD:?Secret ANDROID_KEY_PASSWORD belum diisi}"
+              umask 077
+              printf %s "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+              ks_pass="env:ANDROID_KEYSTORE_PASSWORD"
+              key_pass="env:ANDROID_KEY_PASSWORD"
+              alias="$ANDROID_KEY_ALIAS"
+              signing="release (keystore asli dari secret ANDROID_KEYSTORE_*)"
+            else
+              # Fase 0: keystore debug ephemeral agar APK release yang
+              # dioptimasi tetap bisa dipasang. Berubah tiap run.
+              keytool -genkeypair -v \
+                -keystore "$keystore" -alias sumo-debug \
+                -keyalg RSA -keysize 2048 -validity 3650 \
+                -storepass android -keypass android \
+                -dname "CN=SUMO Debug, O=SUMO, C=ID" >/dev/null
+              ks_pass="pass:android"
+              key_pass="pass:android"
+              alias="sumo-debug"
+              signing="release-debugsigned (keystore debug ephemeral Fase 0; uninstall versi lama sebelum pasang)"
+              echo "::warning::Secret keystore belum ada; APK ditandatangani keystore debug ephemeral."
+            fi
+
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" sign \
+              --ks "$keystore" --ks-key-alias "$alias" \
+              --ks-pass "$ks_pass" --key-pass "$key_pass" \
+              --out "$out" "$src"
+          fi
+
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$out"
+
+          version=$(jq -r '.version' src-tauri/tauri.conf.json)
+          {
+            echo "SUMO Android APK"
+            echo "version: $version"
+            echo "ref: $GITHUB_REF_NAME ($GITHUB_SHA)"
+            echo "build_type: $BUILD_TYPE"
+            echo "signing: $signing"
+          } > dist/signing.txt
+          (cd dist && sha256sum sumo-android-arm64.apk > SHA256SUMS.txt)
+          {
+            echo "### SUMO APK Android arm64"
+            echo "- Versi aplikasi: $version"
+            echo "- Tipe build: $BUILD_TYPE"
+            echo "- Penandatanganan: $signing"
+            echo "- Unduh dari artifact run ini, atau dari GitHub Release bila build dari tag."
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh dist/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sumo-android-arm64-${{ github.run_number }}
+          path: |
+            dist/sumo-android-arm64.apk
+            dist/signing.txt
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Buat atau perbarui GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          signing=$(grep '^signing:' dist/signing.txt | cut -d' ' -f2- || echo "tidak diketahui")
+          version=$(grep '^version:' dist/signing.txt | awk '{print $2}')
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then tag="$GITHUB_REF_NAME"; else tag="v${version}-fase0.${GITHUB_RUN_NUMBER}"; fi
+          echo "Tag rilis: $tag"
+          sha=$(awk '{print $1}' dist/SHA256SUMS.txt)
+          notes=$(cat <<EOF
+          APK Android SUMO (arm64) untuk dipasang langsung di HP.
+
+          - Penandatanganan: $signing
+          - SHA-256 \`sumo-android-arm64.apk\`: \`$sha\`
+
+          Cara pasang: unduh \`sumo-android-arm64.apk\`, buka di HP, izinkan
+          pemasangan dari sumber ini bila diminta. Bila Android menolak
+          karena tanda tangan berbeda dari versi terpasang, uninstall SUMO
+          lama dulu lalu pasang yang baru (data aplikasi lama ikut hilang).
+          EOF
+          )
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" \
+              dist/sumo-android-arm64.apk dist/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "SUMO $tag" --notes "$notes"
+          else
+            gh release create "$tag" \
+              dist/sumo-android-arm64.apk dist/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "SUMO $tag" --notes "$notes"
+          fi

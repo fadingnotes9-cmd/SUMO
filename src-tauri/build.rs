@@ -1,5 +1,10 @@
 const APP_COMMANDS: &[&str] = &[
   "get_manager_state",
+  "app_pin_status",
+  "app_pin_set",
+  "app_pin_unlock",
+  "app_pin_lock",
+  "app_pin_remove",
   "select_provider",
   "add_account",
   "rename_account",

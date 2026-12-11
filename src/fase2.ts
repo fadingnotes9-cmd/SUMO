@@ -990,12 +990,19 @@ interface StatusPin {
   unlocked: boolean;
 }
 
+let galatPinTerakhir = "";
+function teksGalat(e: unknown): string {
+  const t = typeof e === "string" ? e : (e as any)?.message ?? String(e ?? "");
+  return t.trim().slice(0, 200);
+}
 async function ambilStatusPin(): Promise<StatusPin | null> {
   if (!deps) return null;
   try {
     const hasil = await deps.invoke("app_pin_status");
+    galatPinTerakhir = "";
     return { set: !!hasil?.set, unlocked: !!hasil?.unlocked };
-  } catch {
+  } catch (e) {
+    galatPinTerakhir = teksGalat(e);
     return null;
   }
 }
@@ -1074,7 +1081,7 @@ async function segarkanStatusPin(): Promise<void> {
     ? status.set
       ? `Status: PIN terpasang, aplikasi ${status.unlocked ? "sedang terbuka" : "sedang terkunci"}.`
       : "Status: PIN belum terpasang. Atur PIN di bawah untuk mengaktifkan kunci aplikasi."
-    : "Status PIN tidak bisa dibaca — perintah backend PIN belum tersedia atau gagal. Fitur PIN belum aktif.";
+    : `Status PIN tidak bisa dibaca. Alasan backend: ${galatPinTerakhir || "tidak diketahui"}`;
 }
 
 async function cobaBiometrik(targetHasil: HTMLElement | null): Promise<void> {
@@ -1358,8 +1365,8 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
       kosongkanInput("f2-pin-konfirmasi");
       toast("PIN aplikasi terpasang.");
       await segarkanStatusPin();
-    } catch {
-      toast("Gagal memasang PIN — perintah backend PIN belum tersedia atau menolak.");
+    } catch (e) {
+      toast(`Gagal memasang PIN. Alasan backend: ${teksGalat(e) || "tidak diketahui"}`);
     }
     return;
   }
@@ -1377,8 +1384,8 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
           : "PIN salah.",
       );
       await segarkanStatusPin();
-    } catch {
-      toast("Perintah backend PIN belum tersedia atau gagal.");
+    } catch (e) {
+      toast(`Perintah PIN gagal. Alasan backend: ${teksGalat(e) || "tidak diketahui"}`);
     }
     return;
   }
@@ -1387,8 +1394,8 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
       await deps?.invoke("app_pin_lock");
       toast("Aplikasi dikunci. Buka dengan PIN untuk melanjutkan.");
       await segarkanStatusPin();
-    } catch {
-      toast("Perintah backend PIN belum tersedia atau gagal.");
+    } catch (e) {
+      toast(`Perintah PIN gagal. Alasan backend: ${teksGalat(e) || "tidak diketahui"}`);
     }
     return;
   }

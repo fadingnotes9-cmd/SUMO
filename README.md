@@ -20,6 +20,26 @@ Layanan yang didukung:
 
 Hark, Cue, dan Doubao **tidak** didukung di SUMO.
 
+## Kantor SUMO (Fase 1)
+
+- **Bahasa Indonesia** adalah bahasa bawaan aplikasi (Inggris dan Mandarin
+  tetap bisa dipilih di Pengaturan).
+- **Kesadaran grup**: tiap anggota menerima daftar anggota + peran + siapa
+  mandornya, plus transkrip berlabel nama sejak giliran terakhirnya, jadi
+  perintah "anggota B, tanggapi anggota A" benar-benar bekerja.
+- **Mandor**: mode grup "Mandor" punya satu mandor tetap pilihan pemilik
+  (bisa diganti kapan saja; pergantian diumumkan di grup). Mandor memecah
+  perintah pemilik, menugaskan anggota, memeriksa laporan, dan merangkum.
+  Pemilik tetap bisa menyela dan menugaskan anggota langsung dengan @mention.
+- **Install skill antar-anggota**: simpan paket skill di "Skill bersama"
+  grup, lalu kirim `/pasang-skill <nama> @anggota`. Anggota memasang di
+  ruangnya, menguji, dan melaporkan TERPASANG/GAGAL ke grup. Paket yang
+  terdeteksi mengandung kredensial ditolak; kunci API disiapkan per akun.
+- **Anggota campuran**: Muse, API OpenAI-compatible (mis. DeepSeek),
+  ChatGPT, Claude, dan Gemini bisa satu grup. Anggota WebView
+  (Claude/Gemini) di HP terbatas: grup mobile hanya menerima anggota
+  Protokol Langsung atau API.
+
 ## Asal dan atribusi
 
 SUMO adalah fork yang dirombak dari

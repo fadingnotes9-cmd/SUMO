@@ -4,8 +4,8 @@ const source = new URL("../src-tauri/icons/android/", import.meta.url);
 const destination = new URL("../src-tauri/gen/android/app/src/main/res/", import.meta.url);
 const configPath = new URL("../src-tauri/tauri.conf.json", import.meta.url);
 const { productName } = JSON.parse(readFileSync(configPath, "utf8"));
-const zhAppLabel = (productName || "叠号").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const enAppLabel = "Diehao";
+const zhAppLabel = (productName || "SUMO").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const enAppLabel = "SUMO";
 
 cpSync(source, destination, { recursive: true });
 
@@ -21,6 +21,10 @@ const defaultStrings = replaceLabels(strings, enAppLabel);
 if (defaultStrings !== strings) {
   writeFileSync(stringsPath, defaultStrings);
 }
+
+const inDir = new URL("values-in/", destination);
+mkdirSync(inDir, { recursive: true });
+writeFileSync(new URL("strings.xml", inDir), replaceLabels(strings, enAppLabel));
 
 const zhDir = new URL("values-zh/", destination);
 mkdirSync(zhDir, { recursive: true });

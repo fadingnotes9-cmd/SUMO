@@ -1,6 +1,6 @@
 [package]
 name = "sumo"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.85"
 description = "SUMO — manajer multi-akun AI (fork Apache 2.0 dari multi-agent-account-manager, lihat NOTICE)"

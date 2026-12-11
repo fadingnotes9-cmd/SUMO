@@ -741,8 +741,9 @@ async fn set_app_language(
   }
   let english = match language.as_str() {
     "en" => true,
-    "zh-CN" => false,
-    _ => return Err("Unsupported app language".to_string()),
+    // Bahasa bawaan SUMO adalah Indonesia; zh-CN dipertahankan sebagai pilihan.
+    "id" | "zh-CN" => false,
+    _ => return Err("Bahasa aplikasi tidak didukung".to_string()),
   };
   app.state::<Arc<SessionManager>>().set_ui_language(english);
 
@@ -751,7 +752,7 @@ async fn set_app_language(
     let (toggle, quit, tooltip) = if english {
       ("Show / Hide Window", "Quit SUMO", "SUMO · AI Account Manager")
     } else {
-      ("显示 / 隐藏窗口", "退出 SUMO", "SUMO · AI 助手账号切换器")
+      ("Tampilkan / Sembunyikan Jendela", "Keluar dari SUMO", "SUMO · Pengelola Akun AI")
     };
     let items = app.state::<TrayItems>();
     items.toggle.set_text(toggle).map_err(|err| err.to_string())?;

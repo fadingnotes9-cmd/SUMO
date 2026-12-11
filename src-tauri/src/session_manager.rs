@@ -6496,7 +6496,7 @@ impl SessionManager {
               .and_then(|v| v.as_str())
               .map(str::trim)
               .filter(|s| !s.is_empty())
-              .unwrap_or_else(|| mgr.notification_text("网页会话收到新回复", "New reply in the web session"))
+              .unwrap_or_else(|| mgr.notification_text("Balasan baru di sesi web", "New reply in the web session"))
               .to_string();
             mgr
               .notify_ai_reply(
@@ -6531,8 +6531,8 @@ impl SessionManager {
     self.ui_english.store(english, Ordering::Relaxed);
   }
 
-  fn notification_text<'a>(&self, chinese: &'a str, english: &'a str) -> &'a str {
-    if self.ui_english.load(Ordering::Relaxed) { english } else { chinese }
+  fn notification_text<'a>(&self, indonesian: &'a str, english: &'a str) -> &'a str {
+    if self.ui_english.load(Ordering::Relaxed) { english } else { indonesian }
   }
 
   fn format_notification_preview(content: &str, has_media: bool, english: bool) -> String {
@@ -6542,8 +6542,8 @@ impl SessionManager {
       return match (has_media, english) {
         (true, true) => "[Image or attachment received]",
         (false, true) => "New reply received",
-        (true, false) => "[收到图片/附件回复]",
-        (false, false) => "收到新回复",
+        (true, false) => "[Balasan gambar/lampiran diterima]",
+        (false, false) => "Balasan baru diterima",
       }.to_string();
     }
     let mut chars = trimmed.chars();
@@ -6734,7 +6734,7 @@ impl SessionManager {
           &provider_label,
           "logged_out",
           self.notification_text(
-            "登录态已失效，请在看板中重新登录或切换其他可用账号",
+            "Sesi login sudah kedaluwarsa. Login lagi atau pindah ke akun lain yang tersedia.",
             "Your session has expired. Sign in again or switch to another account.",
           ),
         )
@@ -6753,7 +6753,7 @@ impl SessionManager {
           &provider_label,
           "quota_depleted",
           self.notification_text(
-            "当前账号额度已耗尽，建议在看板中一键切换到其他可用账号",
+            "Kuota akun ini habis. Pindah ke akun lain yang tersedia.",
             "This account has reached its usage limit. Switch to another account.",
           ),
         )
@@ -6767,12 +6767,12 @@ impl SessionManager {
       if exp <= now || exp.saturating_sub(now) <= 24 * 3600 * 1000 {
         let msg = if exp <= now {
           self.notification_text(
-            "Cookie 已过期，请及时刷新或重新登录",
+            "Cookie sudah kedaluwarsa. Perbarui atau login lagi.",
             "Your cookies have expired. Refresh or sign in again.",
           )
         } else {
           self.notification_text(
-            "Cookie 将在 24 小时内过期，建议提前续签",
+            "Cookie kedaluwarsa dalam 24 jam. Sebaiknya perbarui lebih awal.",
             "Your cookies expire within 24 hours.",
           )
         };
@@ -6800,18 +6800,18 @@ impl SessionManager {
   ) -> Result<(), String> {
     if !enable_popup && !enable_sound {
       return Err(self.notification_text(
-        "请至少开启「系统弹窗通知」或「提示音」中的一项",
+        "Aktifkan minimal satu: notifikasi sistem atau suara pemberitahuan.",
         "Enable system notifications or a notification sound.",
       ).to_string());
     }
-    let title = self.notification_text("叠号 · 通知测试", "叠号 · Test notification");
-    let body = self.notification_text("AI 回复通知已启用", "AI reply notifications are enabled.");
+    let title = self.notification_text("SUMO · Uji notifikasi", "SUMO · Test notification");
+    let body = self.notification_text("Notifikasi balasan AI aktif.", "AI reply notifications are enabled.");
     let permission_error = self.notification_text(
-      "系统通知权限未授予，请在系统设置中允许「叠号」发送通知",
-      "Allow notifications for 叠号 in your system settings.",
+      "Izin notifikasi belum diberikan. Izinkan SUMO mengirim notifikasi di pengaturan sistem.",
+      "Allow notifications for SUMO in your system settings.",
     );
-    let send_error = self.notification_text("发送测试通知失败", "Failed to send test notification");
-    let task_error = self.notification_text("通知任务异常", "Notification task failed");
+    let send_error = self.notification_text("Gagal mengirim notifikasi uji", "Failed to send test notification");
+    let task_error = self.notification_text("Tugas notifikasi bermasalah", "Notification task failed");
     let payload = AiReplyNotificationPayload {
       kind: "test".to_string(),
       title: title.to_string(),
@@ -14011,14 +14011,14 @@ impl SessionManager {
     let content = raw_content.trim().chars().take(20000).collect::<String>();
     let atts = attachments.unwrap_or_default();
     if atts.len() > 6 {
-      return Err("单次最多附加 6 个文件".to_string());
+      return Err("Maksimal 6 berkas lampiran sekali kirim.".to_string());
     }
     for att in &atts {
       if att.data_base64.trim().is_empty() && att.local_path.as_deref().is_some_and(|p| !p.trim().is_empty()) {
         continue;
       }
       if att.data_base64.len() > 70_000_000 {
-        return Err(format!("文件「{}」体积超过 50MB 限制", att.name));
+        return Err(format!("Berkas \"{}\" melebihi batas 50MB.", att.name));
       }
     }
     if content.is_empty() && atts.is_empty() {
@@ -15776,7 +15776,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
       let msg_idx = locked.store.group_chats[g_idx]
         .messages
         .iter()
@@ -27210,7 +27210,7 @@ impl SessionManager {
             .iter()
             .find(|g| &g.id == gid)
             .cloned()
-            .ok_or_else(|| "未找到对应的群聊".to_string())?;
+            .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
           Some(found)
         }
         None => locked.store.group_chats.first().cloned(),
@@ -27312,7 +27312,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
       let existing_members = locked.store.group_chats[idx].members.clone();
       let valid_members =
         Self::normalize_group_members(&locked, members, Some(&existing_members))?;
@@ -27420,7 +27420,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
     let members = locked.store.group_chats[idx].members.clone();
 
     let mut clean_roles: Vec<GroupMemberRole> = Vec::new();
@@ -27503,7 +27503,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
 
     let prev = locked.store.group_chats[idx].shared_context.clone();
     let combined = if prev.trim().is_empty() {
@@ -27547,7 +27547,7 @@ impl SessionManager {
         .group_chats
         .iter()
         .position(|g| g.id == group_id)
-        .ok_or_else(|| "未找到对应的群聊".to_string())?;
+        .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
       let removed = locked.store.group_chats.remove(idx);
       if let Err(err) = save_store_atomic(&locked.store_path, &locked.store) {
         locked.store.group_chats.insert(idx, removed);
@@ -27946,7 +27946,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
     let prev_mode = locked.store.group_chats[idx].workflow_mode;
     let prev_hops = locked.store.group_chats[idx].max_relay_hops;
     let prev_commander = locked.store.group_chats[idx].commander.clone();
@@ -27966,9 +27966,36 @@ impl SessionManager {
         .filter(|k| locked.store.group_chats[idx].members.contains(k))
     };
 
+    let commander_changed = prev_commander != next_commander;
     locked.store.group_chats[idx].workflow_mode = workflow_mode;
     locked.store.group_chats[idx].max_relay_hops = clamped_hops;
-    locked.store.group_chats[idx].commander = next_commander;
+    locked.store.group_chats[idx].commander = next_commander.clone();
+    if commander_changed {
+      if let Some(cmd) = next_commander.as_ref() {
+        let cmd_label = Self::resolve_member_alias_locked(&locked, cmd)
+          .map(|a| Self::format_safe_speaker_label(&a, Some(cmd)))
+          .unwrap_or_else(|| "anggota terpilih".to_string());
+        locked.store.group_chats[idx].messages.push(GroupChatMessage {
+          id: Uuid::new_v4().hyphenated().to_string(),
+          role: "assistant".to_string(),
+          sender: None,
+          sender_name: "SUMO".to_string(),
+          content: format!("[SUMO] Mandor grup sekarang {cmd_label}. Perintah Bagus ke grup ini dipimpin mandor; anggota melapor ke grup, mandor memeriksa dan merangkum."),
+          created_at_ms: now_ms(),
+          status: GroupReplyStatus::Done,
+          targets: Vec::new(),
+          error: None,
+          stage_label: None,
+          hop_depth: 0,
+          auto_routed_channel: None,
+          media: Vec::new(),
+          pending_approval: None,
+          remote_id: None,
+          note_actions: Vec::new(),
+          reply_to_id: None,
+        });
+      }
+    }
     if let Some(cross) = cross_member_context {
       locked.store.group_chats[idx].cross_member_context = cross;
     }
@@ -27978,6 +28005,9 @@ impl SessionManager {
       locked.store.group_chats[idx].max_relay_hops = prev_hops;
       locked.store.group_chats[idx].commander = prev_commander;
       locked.store.group_chats[idx].cross_member_context = prev_cross;
+      locked.store.group_chats[idx]
+        .messages
+        .retain(|m| !(m.sender_name == "SUMO" && m.content.starts_with("[SUMO] Mandor grup sekarang")));
       return Err(err);
     }
     self.mark_store_dirty();
@@ -27998,7 +28028,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
     let prev_bindings = locked.store.group_chats[idx].thread_bindings.clone();
     locked.store.group_chats[idx]
       .thread_bindings
@@ -28054,7 +28084,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
     let prev = std::mem::take(&mut locked.store.group_chats[idx].messages);
     if let Err(err) = save_store_atomic(&locked.store_path, &locked.store) {
       locked.store.group_chats[idx].messages = prev;
@@ -28090,7 +28120,7 @@ impl SessionManager {
       .group_chats
       .iter()
       .position(|g| g.id == group_id)
-      .ok_or_else(|| "未找到对应的群聊".to_string())?;
+      .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
     if locked.store.group_chats[idx].messages.iter().any(|m| {
       matches!(
         m.status,
@@ -28364,7 +28394,7 @@ impl SessionManager {
     };
 
     if has_inline_mentions && explicit_targets.is_empty() {
-      return Err("指定的 @成员当前未登录或不可用，请重新选择".to_string());
+      return Err("Anggota @ yang dipilih sedang tidak login/tidak tersedia. Pilih lagi.".to_string());
     }
 
     let mut parsed_channels: Vec<ProviderId> = Vec::new();
@@ -28404,7 +28434,7 @@ impl SessionManager {
 
     if explicit_targets.is_empty() && auto_targets.is_empty() {
       if !requested_keys.is_empty() {
-        return Err("指定的 @成员当前未登录或不可用，请重新选择".to_string());
+        return Err("Anggota @ yang dipilih sedang tidak login/tidak tersedia. Pilih lagi.".to_string());
       }
       let is_commander_mode = locked
         .store
@@ -28474,24 +28504,24 @@ impl SessionManager {
       let trimmed = content.trim().to_string();
       let atts = attachments.unwrap_or_default();
       if atts.len() > 6 {
-        return Err("单次最多附加 6 个文件".to_string());
+        return Err("Maksimal 6 berkas lampiran sekali kirim.".to_string());
       }
       for att in &atts {
         if att.data_base64.trim().is_empty() && att.local_path.as_deref().is_some_and(|p| !p.trim().is_empty()) {
           continue;
         }
         if att.data_base64.len() > 70_000_000 {
-          return Err(format!("文件「{}」体积超过 50MB 限制", att.name));
+          return Err(format!("Berkas \"{}\" melebihi batas 50MB.", att.name));
         }
       }
       if trimmed.is_empty() && atts.is_empty() {
-        return Err("发送内容不能为空".to_string());
+        return Err("Isi pesan tidak boleh kosong.".to_string());
       }
       if trimmed.chars().count() > 4000 {
-        return Err("单条群聊消息不能超过 4000 字".to_string());
+        return Err("Satu pesan grup maksimal 4000 karakter.".to_string());
       }
-      let effective_raw_content = if trimmed.is_empty() {
-        "请查看并处理我上传的附件。".to_string()
+      let mut effective_raw_content = if trimmed.is_empty() {
+        "Lihat dan proses lampiran yang kuunggah.".to_string()
       } else {
         trimmed.clone()
       };
@@ -28499,24 +28529,80 @@ impl SessionManager {
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty())
-        .unwrap_or("我")
+        .unwrap_or("Bagus")
         .to_string();
 
       let (snap, user_msg_id, workflow_mode, dispatch_jobs) = {
         let mut locked = self.inner.lock().await;
         if !locked.conflicts.is_empty() {
-          return Err("存在 UUID 归属冲突，请先处理冲突后再发消息".to_string());
+          return Err("Ada konflik kepemilikan UUID. Selesaikan konflik itu dulu sebelum mengirim pesan.".to_string());
         }
         let g_idx = locked
           .store
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
+
+        // SUMO Kantor: perintah /pasang-skill <nama> @anggota — paket dari
+        // skill bersama grup dikirim sebagai instruksi install + isi paket.
+        if let Some(rest) = trimmed
+          .strip_prefix("/pasang-skill")
+          .or_else(|| trimmed.strip_prefix("/install-skill"))
+        {
+          let wanted: String = rest
+            .split_whitespace()
+            .filter(|tok| !tok.starts_with('@'))
+            .collect::<Vec<_>>()
+            .join(" ")
+            .trim()
+            .to_lowercase();
+          let grp = &locked.store.group_chats[g_idx];
+          let found = grp.shared_skills.iter().find(|sk| {
+            sk.enabled
+              && (wanted.is_empty()
+                || sk.name.trim().to_lowercase().contains(&wanted)
+                || wanted.contains(&sk.name.trim().to_lowercase()))
+          });
+          let Some(skill) = found else {
+            let available = grp
+              .shared_skills
+              .iter()
+              .filter(|sk| sk.enabled)
+              .map(|sk| sk.name.trim().to_string())
+              .collect::<Vec<_>>()
+              .join(", ");
+            return Err(if available.is_empty() {
+              "Belum ada skill bersama di grup ini. Tambahkan dulu paket skill di pengaturan grup (Skill bersama), lalu ulangi /pasang-skill <nama> @anggota.".to_string()
+            } else {
+              format!("Skill \"{wanted}\" tidak ditemukan di skill bersama grup. Yang tersedia: {available}.")
+            });
+          };
+          let secret_hit = ["api_key", "api-key", "apikey", "password", "kata sandi", "secret", "token:", "bearer "]
+            .iter()
+            .any(|pat| skill.content.to_lowercase().contains(pat));
+          if secret_hit {
+            return Err(format!(
+              "Paket skill \"{}\" terdeteksi mengandung kata mirip kredensial (api_key/password/secret/token). Demi keamanan perintah install ditolak: bersihkan paketnya dulu, kredensial disiapkan per akun, tidak dikirim lewat grup.",
+              skill.name.trim()
+            ));
+          }
+          let instruction = crate::group_orchestrator::build_install_skill_instruction(
+            &skill.name,
+            &skill.description,
+            !atts.is_empty(),
+          );
+          let body: String = skill.content.trim().chars().take(6000).collect();
+          effective_raw_content = if body.is_empty() {
+            instruction
+          } else {
+            format!("{instruction}\n\n[Isi paket skill: {}]\n{body}", skill.name.trim())
+          };
+        }
 
         let eligible_members = Self::collect_group_eligible_members_locked(&locked, g_idx);
         if eligible_members.is_empty() {
-          return Err("没有可接收消息的可用成员（请检查成员登录或配置状态）".to_string());
+          return Err("Tidak ada anggota yang bisa menerima pesan. Periksa status login/konfigurasi anggota.".to_string());
         }
 
         let ts = now_ms();
@@ -28580,14 +28666,14 @@ impl SessionManager {
         for (offset, (member_key, alias, auto_ch)) in target_accounts.into_iter().enumerate() {
           let stage_label = if workflow_mode == GroupWorkflowMode::Review && total_targets >= 2 {
             if offset == 0 {
-              Some("方案初稿".to_string())
+              Some("Draf awal".to_string())
             } else if offset + 1 == total_targets && total_targets >= 3 {
-              Some("综合定稿".to_string())
+              Some("Rangkuman akhir".to_string())
             } else {
-              Some("交叉评审".to_string())
+              Some("Tinjauan silang".to_string())
             }
           } else if workflow_mode == GroupWorkflowMode::Commander && !has_explicit_targets {
-            Some("指挥拆解".to_string())
+            Some("Mandor membagi tugas".to_string())
           } else {
             None
           };
@@ -28658,7 +28744,7 @@ impl SessionManager {
               .await;
           });
         }
-        GroupWorkflowMode::Commander if dispatch_jobs.len() == 1 && dispatch_jobs[0].3.as_deref() == Some("指挥拆解") => {
+        GroupWorkflowMode::Commander if dispatch_jobs.len() == 1 && dispatch_jobs[0].3.as_deref() == Some("Mandor membagi tugas") => {
           let (_, cmd_key, cmd_msg_id, _, auto_ch) = dispatch_jobs.into_iter().next().unwrap();
           let mgr = Arc::clone(self);
           let app_handle = app.clone();
@@ -28900,7 +28986,7 @@ impl SessionManager {
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
@@ -29035,7 +29121,7 @@ impl SessionManager {
           .group_chats
           .iter()
           .position(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
         let msg_idx = locked.store.group_chats[g_idx]
           .messages
           .iter()
@@ -29121,7 +29207,7 @@ impl SessionManager {
           .group_chats
           .iter_mut()
           .find(|g| g.id == group_id)
-          .ok_or_else(|| "未找到对应的群聊".to_string())?;
+          .ok_or_else(|| "Grup tidak ditemukan.".to_string())?;
         let m = g
           .messages
           .iter_mut()
@@ -29229,11 +29315,11 @@ impl SessionManager {
           .filter(|s| !s.trim().is_empty())
           .unwrap_or_else(|| {
             self.notification_text(
-              "需要授权或输入确认信息以继续",
+              "Perlu persetujuan atau informasi tambahan untuk melanjutkan.",
               "Approval or additional information is required.",
             ).to_string()
           });
-        let status = self.notification_text("（待确认）", " (approval required)");
+        let status = self.notification_text(" (menunggu persetujuan)", " (approval required)");
         Some((format!("{group_name} · {}{status}", m.sender_name), body))
       } else if prev_status != GroupReplyStatus::Done
         && status == GroupReplyStatus::Done
@@ -29960,7 +30046,7 @@ impl SessionManager {
       let mut skill_lines = Vec::new();
       let mut total_chars = 0usize;
       for sk in &enabled_skills {
-        let line = format!("- 《{}》：{}", sk.name.trim(), sk.content.trim());
+        let line = format!("- [{}] {}", sk.name.trim(), sk.content.trim());
         let count = line.chars().count();
         if total_chars + count > max_chars && !skill_lines.is_empty() {
           break;
@@ -30016,7 +30102,7 @@ impl SessionManager {
         Self::sanitize_history_assistant_text_with_limit(&qm.content, 2000)
       }?;
       let speaker = if qm.role == "user" {
-        "用户".to_string()
+        "Bagus".to_string()
       } else {
         let raw_speaker = qm
           .sender
@@ -30025,11 +30111,7 @@ impl SessionManager {
           .unwrap_or_else(|| qm.sender_name.clone());
         Self::format_safe_speaker_label(&raw_speaker, qm.sender.as_ref())
       };
-      Some(if is_hark {
-        format!("引用内容（{speaker}）：\n{text}")
-      } else {
-        format!("[引用消息（{speaker}）]\n{text}")
-      })
+      Some(format!("[Pesan yang dikutip dari {speaker}]\n{text}"))
     });
 
     let mut mentioned_blocks: Vec<String> = Vec::new();
@@ -30077,11 +30159,9 @@ impl SessionManager {
           if let Some(full_text) = Self::sanitize_history_assistant_text_with_limit(&latest.content, 2000) {
             seen_speakers.insert(base_mk);
             mentioned_msg_ids.insert(latest.id.clone());
-            mentioned_blocks.push(if is_hark {
-              format!("{safe_alias} 刚才的回复：\n{full_text}")
-            } else {
-              format!("[提及成员「{safe_alias}」的最近回复]\n{full_text}")
-            });
+            mentioned_blocks.push(format!(
+              "[Balasan terakhir {safe_alias} yang kamu sebut]\n{full_text}"
+            ));
           }
         }
       }
@@ -30094,42 +30174,106 @@ impl SessionManager {
       .map(|pos| (pos + 1).min(cutoff))
       .unwrap_or(0);
 
+    // SUMO Fase 1 — kesadaran grup: roster + peran + mandor + transkrip
+    // berlabel nama sejak giliran terakhir anggota ini (dibatasi hemat kuota).
+    let room_section: Option<String> = if group.cross_member_context && group.members.len() > 1 {
+      let my_alias = member_pairs
+        .iter()
+        .find(|(k, _)| k == member_key)
+        .map(|(_, a)| Self::format_safe_speaker_label(a, Some(member_key)))
+        .unwrap_or_else(|| "kamu".to_string());
+      let mut roster_lines: Vec<String> = vec!["- Bagus (pemilik kantor)".to_string()];
+      for (mk, raw_alias) in &member_pairs {
+        let label = Self::format_safe_speaker_label(raw_alias, Some(mk));
+        let provider = Self::channel_display_label_locked(&locked, &mk.provider_id);
+        let role = group
+          .member_roles
+          .iter()
+          .find(|r| &r.member == mk)
+          .map(|r| r.role.trim().to_string())
+          .filter(|r| !r.is_empty());
+        let mut marks: Vec<String> = vec![provider];
+        if let Some(r) = role {
+          marks.push(format!("peran: {r}"));
+        }
+        if group.commander.as_ref() == Some(mk) {
+          marks.push("MANDOR".to_string());
+        }
+        if mk == member_key {
+          marks.push("ini kamu".to_string());
+        }
+        roster_lines.push(format!("- {label} ({})", marks.join(", ")));
+      }
+      let mandor_line = match group.commander.as_ref() {
+        Some(cmd) => {
+          let cmd_label = member_pairs
+            .iter()
+            .find(|(k, _)| k == cmd)
+            .map(|(_, a)| Self::format_safe_speaker_label(a, Some(cmd)))
+            .unwrap_or_else(|| "anggota terpilih".to_string());
+          if cmd == member_key {
+            "Kamu adalah MANDOR kantor ini: Bagus memberi perintah kepadamu, kamu yang membagi tugas ke anggota, memeriksa laporan mereka, dan merangkum ke Bagus.".to_string()
+          } else {
+            format!("Mandor kantor ini adalah {cmd_label}: ia membagi tugas dan merangkum ke Bagus. Tugas dari mandor kerjakan lalu laporkan hasilnya di grup ini.")
+          }
+        }
+        None => "Grup ini belum punya mandor tetap; semua anggota setara menjawab Bagus.".to_string(),
+      };
+      let transcript_start = if member_key.provider_id.is_external() {
+        cutoff.saturating_sub(12)
+      } else {
+        delta_start.max(cutoff.saturating_sub(12))
+      };
+      let mut transcript_lines: Vec<String> = Vec::new();
+      for m in &group.messages[transcript_start..cutoff] {
+        if m.id == user_msg_id || m.id == msg_id || m.status != GroupReplyStatus::Done {
+          continue;
+        }
+        let text = if m.role == "user" {
+          let q = Self::strip_routing_mentions(&m.content, &member_pairs);
+          let t: String = q.trim().chars().take(600).collect();
+          if t.is_empty() { None } else { Some(t) }
+        } else {
+          Self::sanitize_history_assistant_text_with_limit(&m.content, 600)
+        };
+        let Some(text) = text else { continue };
+        let speaker = if m.role == "user" {
+          "Bagus".to_string()
+        } else {
+          let raw_speaker = m
+            .sender
+            .as_ref()
+            .and_then(|sk| Self::resolve_member_alias_locked(&locked, sk))
+            .unwrap_or_else(|| m.sender_name.clone());
+          Self::format_safe_speaker_label(&raw_speaker, m.sender.as_ref())
+        };
+        transcript_lines.push(format!("[{speaker}]: {text}"));
+      }
+      let transcript_block = if transcript_lines.is_empty() {
+        String::new()
+      } else {
+        format!("\nTranskrip grup terakhir:\n{}", transcript_lines.join("\n"))
+      };
+      Some(format!(
+        "[SUMO — Kantor grup \"{}\": kamu adalah {my_alias}, anggota grup ini bersama Bagus dan anggota lain di bawah. Ini ruangan bersama: anggota lain benar-benar ada dan membaca laporanmu lewat transkrip. Bila Bagus atau mandor menyuruhmu menanggapi anggota lain, tanggapi isi pesannya dari transkrip. Jawab sebagai dirimu sendiri dalam Bahasa Indonesia.]\nAnggota kantor:\n{}\n{mandor_line}{transcript_block}",
+        group.name.trim(),
+        roster_lines.join("\n")
+      ))
+    } else {
+      None
+    };
+
     if is_webview_parallel {
       let mut sys_sections: Vec<String> = Vec::new();
+      if let Some(ref room) = room_section {
+        sys_sections.push(room.clone());
+      }
       if needs_full_sync {
-        if group.cross_member_context && group.members.len() > 1 {
-          let mut seen_peers: HashSet<AccountKey> = HashSet::new();
-          let mut peer_labels: Vec<String> = Vec::new();
-          let target_base = base_account_key(member_key);
-          for (mk, raw_alias) in &member_pairs {
-            let bm = base_account_key(mk);
-            if bm == target_base || !seen_peers.insert(bm) {
-              continue;
-            }
-            peer_labels.push(Self::format_safe_speaker_label(raw_alias, Some(mk)));
-            if peer_labels.len() >= 6 {
-              break;
-            }
-          }
-          if !peer_labels.is_empty() {
-            let topic = group.name.trim();
-            let peers_joined = peer_labels.join("、");
-            if is_hark {
-              sys_sections.push(format!(
-                "当前为话题「{topic}」的多方讨论（其余参与方：{peers_joined}），请直接给出你的独立观点。"
-              ));
-            } else {
-              sys_sections.push(format!(
-                "[多方讨论背景] 讨论主题：{topic}；同组其他参与方：{peers_joined}（后续如有其他参与方回复会一并附带供参考）。"
-              ));
-            }
-          }
-        }
         if let Some(role) = my_role {
-          sys_sections.push(format!("请侧重从「{role}」视角回答。"));
+          sys_sections.push(format!("Utamakan sudut pandang \"{role}\" dalam jawabanmu."));
         }
         if let Some(ref cue_rp) = cue_agent_role_prompt {
-          sys_sections.push(format!("[角色设定]\n{cue_rp}"));
+          sys_sections.push(format!("[Pengaturan peran]\n{cue_rp}"));
         }
         if has_shared_ctx {
           let ctx_snip = if is_hark {
@@ -30137,12 +30281,12 @@ impl SessionManager {
           } else {
             Self::sanitize_shared_context_for_prompt(&group.shared_context)
           };
-          sys_sections.push(format!("参考背景：\n{ctx_snip}"));
+          sys_sections.push(format!("Latar acuan:\n{ctx_snip}"));
         }
         if !enabled_skills.is_empty() {
           let skill_lines = format_skill_lines(4000);
           if !skill_lines.is_empty() {
-            sys_sections.push(format!("回答要求：\n{}", skill_lines.join("\n")));
+            sys_sections.push(format!("Ketentuan jawaban:\n{}", skill_lines.join("\n")));
           }
         }
       }
@@ -30193,11 +30337,7 @@ impl SessionManager {
           .rev()
           .collect::<Vec<_>>();
         if !delta_lines.is_empty() {
-          let header = if is_hark {
-            "群内其他成员最近回复："
-          } else {
-            "[其他成员增量回复]"
-          };
+          let header = "[Balasan terbaru anggota lain]";
           user_sections.push(format!("{header}\n{}", delta_lines.join("\n")));
         }
       }
@@ -30211,7 +30351,7 @@ impl SessionManager {
         ));
       }
 
-      user_sections.push(format!("问题：\n{clean_question}"));
+      user_sections.push(format!("[Pertanyaan Bagus]\n{clean_question}"));
       let system_section = sys_sections.join("\n\n");
       let user_section = user_sections.join("\n\n");
       let full_prompt = if system_section.is_empty() {
@@ -30251,7 +30391,7 @@ impl SessionManager {
             if snip.is_empty() {
               None
             } else {
-              Some(format!("- 提问: {snip}"))
+              Some(format!("- [Bagus]: {snip}"))
             }
           } else {
             let snip = Self::sanitize_history_assistant_text_with_limit(&m.content, 400)?;
@@ -30279,18 +30419,17 @@ impl SessionManager {
       group.workflow_mode == GroupWorkflowMode::Commander && stage_clean.is_some();
 
     let mut sys_sections: Vec<String> = Vec::new();
+    if let Some(ref room) = room_section {
+      sys_sections.push(room.clone());
+    }
     if needs_full_sync {
       if let Some(role) = my_role {
-        if is_commander_stage && is_hark {
-          sys_sections.push(format!("请侧重从「{role}」视角处理。"));
-        } else {
-          sys_sections.push(format!(
-            "[回答视角偏好]\n请重点从「{role}」视角进行分析与解答。"
-          ));
-        }
+        sys_sections.push(format!(
+          "[Sudut pandangmu]\nUtamakan analisis dari sudut pandang \"{role}\"."
+        ));
       }
       if let Some(ref cue_rp) = cue_agent_role_prompt {
-        sys_sections.push(format!("[角色设定]\n{cue_rp}"));
+        sys_sections.push(format!("[Pengaturan peran]\n{cue_rp}"));
       }
       if has_shared_ctx {
         let ctx_snip = if is_hark {
@@ -30298,29 +30437,21 @@ impl SessionManager {
         } else {
           Self::sanitize_shared_context_for_prompt(&group.shared_context)
         };
-        if is_commander_stage && is_hark {
-          sys_sections.push(format!("参考背景：\n{ctx_snip}"));
-        } else {
-          sys_sections.push(format!("[背景资料]\n{ctx_snip}"));
-        }
+        sys_sections.push(format!("[Latar acuan]\n{ctx_snip}"));
       }
       if !enabled_skills.is_empty() {
         let skill_lines = format_skill_lines(4000);
         if !skill_lines.is_empty() {
-          if is_commander_stage && is_hark {
-            sys_sections.push(format!("输出要求：\n{}", skill_lines.join("\n")));
-          } else {
-            sys_sections.push(format!("[输出规范]\n{}", skill_lines.join("\n")));
-          }
+          sys_sections.push(format!("[Ketentuan jawaban]\n{}", skill_lines.join("\n")));
         }
       }
     } else if has_shared_ctx || !enabled_skills.is_empty() || my_role.is_some() {
-      sys_sections.push("（请继续遵循本会话已提供的背景资料与输出规范）".to_string());
+      sys_sections.push("(Tetap ikuti latar acuan dan ketentuan jawaban yang sudah diberikan di sesi ini.)".to_string());
     }
 
     if !is_commander_stage {
       if let Some(stage_inst) = stage_clean {
-        sys_sections.push(format!("[阶段要求]\n{stage_inst}"));
+        sys_sections.push(format!("[Instruksi tahap ini]\n{stage_inst}"));
       }
     }
     let include_note_section = !is_commander_stage || !(is_hark || hop_depth == 0);
@@ -30341,13 +30472,7 @@ impl SessionManager {
         user_sections.push(mb.clone());
       }
       if !history_lines.is_empty() && (!is_commander_stage || hop_depth == 0) {
-        if is_commander_stage && is_hark {
-          user_sections.push(format!("此前讨论背景：\n{}", history_lines.join("\n")));
-        } else if is_hark {
-          user_sections.push(format!("此前讨论参考：\n{}", history_lines.join("\n")));
-        } else {
-          user_sections.push(format!("[上文纪要]\n{}", history_lines.join("\n")));
-        }
+        user_sections.push(format!("[Ringkasan diskusi sebelumnya]\n{}", history_lines.join("\n")));
       }
     }
 
@@ -30361,10 +30486,10 @@ impl SessionManager {
             .map(|a| format!("@{}", Self::format_disambiguated_member_mention_token(m, &a, &member_pairs)))
         })
         .collect::<Vec<_>>()
-        .join("、");
+        .join(", ");
       if !other_names.is_empty() {
         user_sections.push(format!(
-          "[接力标记说明]\n如需接力给其他成员继续处理，请在回答末尾原样附上完整 @标记（可选：{other_names}，同名成员需保留括号后缀）；无需接力则不要写 @。"
+          "[Estafet A2A]\nBila anggota lain perlu melanjutkan, akhiri jawabanmu dengan @mention lengkapnya apa adanya (pilihan: {other_names}; nama yang sama pertahankan akhiran kurungnya). Bila tidak perlu estafet, jangan menulis @."
         ));
       }
     }
@@ -30384,7 +30509,7 @@ impl SessionManager {
       }
 
       user_sections.push(format!(
-        "[当前问题]\n{}\n（请直接回答「当前问题」，不要复述上方方括号标题）",
+        "[Pertanyaan saat ini]\n{}\n(Jawab langsung pertanyaan ini; jangan mengulang judul dalam kurung siku di atas.)",
         clean_question
       ));
     }
@@ -31158,7 +31283,7 @@ impl SessionManager {
         .find(|g| g.id == group_id)
         .and_then(|g| g.messages.iter().find(|m| m.id == msg_id))
         .and_then(|m| m.stage_label.as_deref())
-        .is_some_and(|lbl| lbl.starts_with("指挥派单 · R1"));
+        .is_some_and(|lbl| lbl.starts_with("Mandor menugaskan · R1"));
     }
     false
   }
@@ -32315,7 +32440,7 @@ impl SessionManager {
       let locked = self.inner.lock().await;
       match Self::find_group_member_account_locked(&locked, member_key) {
         None => Err(if cfg!(not(desktop)) {
-          SetupAbort::MobileError("未找到群聊成员账号".to_string())
+          SetupAbort::MobileError("Akun anggota grup tidak ditemukan.".to_string())
         } else {
           SetupAbort::Fallback
         }),
@@ -32327,7 +32452,7 @@ impl SessionManager {
           {
             Err(if cfg!(not(desktop)) {
               SetupAbort::MobileError(
-                "请先在设置中开启「协议直连」，移动端群聊仅支持协议直连".to_string(),
+                "Akun ini belum memakai Protokol Langsung, jadi belum bisa ikut grup di HP. Jalan keluar: buka Pengaturan > Otomatisasi > aktifkan \"Protokol Langsung\", atau ketuk tombol ⚡ pada akun pekerja ini untuk mengaktifkannya per akun. Akun utama sebaiknya tetap mode WebView.".to_string(),
               )
             } else {
               SetupAbort::Fallback
@@ -32338,7 +32463,7 @@ impl SessionManager {
             };
             match Self::resolve_account_effective_proxy(&locked.store, acc) {
               Err(err) => Err(if cfg!(not(desktop)) {
-                SetupAbort::MobileError(format!("代理配置未就绪：{err}"))
+                SetupAbort::MobileError(format!("Konfigurasi proxy belum siap: {err}"))
               } else {
                 SetupAbort::Fallback
               }),
@@ -33235,7 +33360,7 @@ impl SessionManager {
                 msg_id,
                 GroupReplyStatus::Error,
                 None,
-                Some(Some("移动端群聊仅支持协议直连成员（Muse / Hark / Cue / 小豆 / Dot）或 OpenAI API 成员，当前账号暂不支持移动端后台网页发送".to_string())),
+                Some(Some("Di HP, anggota grup hanya bisa memakai Protokol Langsung (Muse / Dot) atau anggota API. Akun ini masih mode WebView sehingga tidak bisa mengirim dari latar belakang. Aktifkan ⚡ Protokol Langsung pada akun pekerja ini, atau ganti anggota grup dengan akun API.".to_string())),
                 true,
               )
               .await;
@@ -34547,7 +34672,7 @@ impl SessionManager {
         msg_id,
         GroupReplyStatus::Error,
         Some(String::new()),
-        Some(Some("等待回复超时，请切换至该账号页面查看详情".to_string())),
+        Some(Some("Menunggu balasan terlalu lama. Buka halaman akun itu untuk melihat detailnya.".to_string())),
         true,
       )
       .await;
@@ -34589,9 +34714,9 @@ impl SessionManager {
       let is_external = member_key.provider_id.is_external();
       let (stage_inst, fallback_stage_inst, attachment) = if *idx == 0 {
         let s = if is_hark {
-          "请针对「当前问题」给出清晰完整的初始方案与关键依据，请直接在回复正文完整输出内容，不要省略。".to_string()
+          "Berikan draf awal yang jelas dan lengkap untuk pertanyaan saat ini beserta dasar pertimbangannya, tulis utuh di badan balasan dalam Bahasa Indonesia, jangan diringkas.".to_string()
         } else {
-          "请针对「当前问题」给出清晰完整的初始方案与关键依据。".to_string()
+          "Berikan draf awal yang jelas dan lengkap untuk pertanyaan saat ini beserta dasar pertimbangannya, dalam Bahasa Indonesia.".to_string()
         };
         (s, None, None)
       } else {
@@ -34600,11 +34725,11 @@ impl SessionManager {
           .enumerate()
           .map(|(i, (speaker, text))| {
             let clean_label = if is_hark {
-              format!("草稿要点{}", i + 1)
+              format!("Poin draf {}", i + 1)
             } else if speaker.contains('@') {
-              format!("阶段{}初稿", i + 1)
+              format!("Draf tahap {}", i + 1)
             } else {
-              format!("前稿（{speaker}）")
+              format!("Draf sebelumnya ({speaker})")
             };
             format!("### {clean_label}\n{}", text.trim())
           })
@@ -34613,19 +34738,19 @@ impl SessionManager {
 
         let format_with_body = |body: &str| -> String {
           if is_hark {
-            if stage_label.as_deref() == Some("综合定稿") {
+            if stage_label.as_deref() == Some("Rangkuman akhir") {
               format!(
-                "请结合以下待完善方案与修改建议，为我整理输出最终可直接落地的完整结论，请直接在回复正文完整输出内容，不要省略：\n{body}"
+                "Gabungkan draf dan saran perbaikan berikut menjadi kesimpulan akhir yang lengkap dan bisa langsung dijalankan; tulis utuh di badan balasan dalam Bahasa Indonesia, jangan diringkas:\n{body}"
               )
             } else {
               format!(
-                "以下是一份待完善的方案要点，请直接为我指出其中的漏洞、边界风险与遗漏并给出具体修改建议，请直接在回复正文完整输出内容，不要省略：\n{body}"
+                "Berikut poin-poin draf yang perlu disempurnakan. Tunjukkan celah, risiko batas, dan kekurangannya, lalu beri saran perbaikan konkret; tulis utuh di badan balasan dalam Bahasa Indonesia:\n{body}"
               )
             }
-          } else if stage_label.as_deref() == Some("综合定稿") {
-            format!("请结合以下初稿与审阅意见，整合输出最终可直接落地的完整结论：\n{body}")
+          } else if stage_label.as_deref() == Some("Rangkuman akhir") {
+            format!("Gabungkan draf dan hasil tinjauan berikut menjadi kesimpulan akhir yang lengkap dan bisa langsung dijalankan, dalam Bahasa Indonesia:\n{body}")
           } else {
-            format!("请检查以下初稿中的漏洞、边界风险与遗漏，并给出具体修正建议：\n{body}")
+            format!("Periksa draf berikut: tunjukkan celah, risiko batas, dan kekurangannya, lalu beri saran perbaikan konkret dalam Bahasa Indonesia:\n{body}")
           }
         };
 
@@ -34635,22 +34760,22 @@ impl SessionManager {
         } else {
           let filename = format!("review-stage-{pos}.md");
           let attachment_note = if is_hark {
-            if stage_label.as_deref() == Some("综合定稿") {
+            if stage_label.as_deref() == Some("Rangkuman akhir") {
               format!(
-                "请完整阅读我附带的 `{filename}` 文档（内含前期方案与修改建议），为我整理输出最终可直接落地的完整结论，请直接在回复正文完整输出内容，不要省略。"
+                "Baca utuh dokumen terlampir `{filename}` (berisi draf dan saran perbaikan), lalu susun kesimpulan akhir yang lengkap dan bisa langsung dijalankan; tulis utuh di badan balasan dalam Bahasa Indonesia."
               )
             } else {
               format!(
-                "请完整阅读我附带的 `{filename}` 文档（内含待完善的方案要点），直接为我指出其中的漏洞、边界风险与遗漏并给出具体修改建议，请直接在回复正文完整输出内容，不要省略。"
+                "Baca utuh dokumen terlampir `{filename}` (berisi poin draf), tunjukkan celah, risiko batas, dan kekurangannya, lalu beri saran perbaikan konkret; tulis utuh di badan balasan dalam Bahasa Indonesia."
               )
             }
-          } else if stage_label.as_deref() == Some("综合定稿") {
+          } else if stage_label.as_deref() == Some("Rangkuman akhir") {
             format!(
-              "请完整阅读附件 `{filename}` 中的初稿与审阅意见，整合输出最终可直接落地的完整结论。"
+              "Baca utuh lampiran `{filename}` yang berisi draf dan hasil tinjauan, lalu gabungkan menjadi kesimpulan akhir yang lengkap dan bisa langsung dijalankan, dalam Bahasa Indonesia."
             )
           } else {
             format!(
-              "请完整阅读附件 `{filename}` 中的前期方案内容，检查其中的漏洞、边界风险与遗漏，并给出具体修正建议。"
+              "Baca utuh lampiran `{filename}` yang berisi draf tahap sebelumnya, periksa celah, risiko batas, dan kekurangannya, lalu beri saran perbaikan konkret dalam Bahasa Indonesia."
             )
           };
           let truncated_body: String = full_prev_summary
@@ -34658,7 +34783,7 @@ impl SessionManager {
             .take(REVIEW_FALLBACK_CHAR_LIMIT)
             .collect();
           let fallback_body = if char_count > REVIEW_FALLBACK_CHAR_LIMIT {
-            format!("{truncated_body}\n...(后续超长内容已略)")
+            format!("{truncated_body}\n...(isi selebihnya dipotong)")
           } else {
             truncated_body
           };
@@ -34903,7 +35028,7 @@ impl SessionManager {
       let grp = &locked.store.group_chats[g_idx];
       let max_r = grp.max_relay_hops.clamp(1, 3);
       let cmd_alias = Self::resolve_member_alias_locked(&locked, &commander_key)
-        .unwrap_or_else(|| "指挥官".to_string());
+        .unwrap_or_else(|| "Mandor".to_string());
       let eligible = Self::collect_group_eligible_members_locked(&locked, g_idx);
       let mut workers = Vec::new();
       for (wk, walias) in &eligible {
@@ -34998,7 +35123,7 @@ impl SessionManager {
           return;
         };
         let ts = now_ms();
-        let stage_label = format!("指挥派单 · R{round}");
+        let stage_label = format!("Mandor menugaskan · R{round}");
         let mut created = Vec::with_capacity(tasks.len());
         for (offset, task) in tasks.into_iter().enumerate() {
           let w_msg_id = Uuid::new_v4().hyphenated().to_string();
@@ -35078,7 +35203,7 @@ impl SessionManager {
                   .find(|g| g.id == gid_w)
                   .and_then(|g| g.messages.iter().find(|m| m.id == wmid))
                   .and_then(|m| m.error.clone())
-                  .unwrap_or_else(|| "成员执行失败或未返回有效内容".to_string())
+                  .unwrap_or_else(|| "Anggota gagal mengerjakan atau tidak mengembalikan isi yang valid.".to_string())
               };
               (wslot, wdisplay, wmid, Err(err_txt))
             }
@@ -35128,7 +35253,7 @@ impl SessionManager {
           return;
         };
         let sid = Uuid::new_v4().hyphenated().to_string();
-        let stage_label = format!("指挥汇总 · R{round}");
+        let stage_label = format!("Mandor merangkum · R{round}");
         locked.store.group_chats[g_idx].messages.push(GroupChatMessage {
           id: sid.clone(),
           role: "assistant".to_string(),
@@ -35982,7 +36107,7 @@ impl SessionManager {
           if let Some((speaker, _, text)) = finished_replies.iter().rev().find(|(_, stg, _)| {
             stg
               .as_deref()
-              .is_some_and(|s| s.starts_with("指挥汇总") || s == "综合定稿")
+              .is_some_and(|s| s.starts_with("Mandor merangkum") || s == "Rangkuman akhir")
           }) {
             return Ok(format!("[{speaker} · 汇总]\n{text}"));
           }
@@ -36795,10 +36920,10 @@ mod tests {
       .await
       .unwrap();
     assert!(p1.contains("请侧重从「审查并发与边界条件」视角回答。"));
-    assert!(p1.contains("参考背景：\n核心约束：低内存，禁止写注释"));
+    assert!(p1.contains("Latar acuan:\n核心约束：低内存，禁止写注释"));
     assert!(p1.contains("回答要求：\n- 《简洁输出》：只输出结论与风险"));
     assert!(!p1.contains("不应注入此条技能"));
-    assert!(!p1.contains("[上文纪要]"));
+    assert!(!p1.contains("[Ringkasan diskusi sebelumnya]"));
     assert!(p1.contains("问题：\n请评审"));
     assert!(!p1.contains("@架构师-小明"));
     assert!(!p1.contains("协同"));
@@ -36839,7 +36964,7 @@ mod tests {
       .build_turn_prompt_for_member(&group_id, &k2, 22, "msg-a-2", "msg-u-1", "重连后继续", None, 0)
       .await
       .unwrap();
-    assert!(p3.contains("参考背景：\n核心约束：低内存，禁止写注释"));
+    assert!(p3.contains("Latar acuan:\n核心约束：低内存，禁止写注释"));
 
     let new_skill = vec![GroupSharedSkill {
       id: "sk1".to_string(),
@@ -36866,7 +36991,7 @@ mod tests {
       .build_turn_prompt_for_member(&group_id, &k2, 11, "msg-a-2", "msg-u-1", "检查新上下文", None, 0)
       .await
       .unwrap();
-    assert!(p4.contains("参考背景：\n新上下文：已通过压力测试"));
+    assert!(p4.contains("Latar acuan:\n新上下文：已通过压力测试"));
 
     {
       let mut locked = mgr.inner.lock().await;
@@ -36885,8 +37010,8 @@ mod tests {
       )
       .await
       .unwrap();
-    assert!(p5.contains("[阶段要求]\n请做交叉评审"));
-    assert!(p5.contains("[背景资料]\n新上下文：已通过压力测试"));
+    assert!(p5.contains("[Instruksi tahap ini]\n请做交叉评审"));
+    assert!(p5.contains("[Latar acuan]\n新上下文：已通过压力测试"));
     assert!(p5.contains("- 资深架构-大明: 建议保持上限 2 并发以控制内存"));
     assert!(p5.contains("- 离职成员-旧名: 历史保留正文内容"));
 
@@ -37013,7 +37138,7 @@ mod tests {
       .build_turn_prompt_for_member("g-hybrid-1", &api_key, 0, "m1", "u1", "开始评审", None, 0)
       .await
       .unwrap();
-    assert!(sys.contains("[背景资料]\n背景约束：低功耗"));
+    assert!(sys.contains("[Latar acuan]\n背景约束：低功耗"));
     assert!(usr.contains("[接力标记说明]"));
     assert!(full.contains("ClaudeCLI"));
 
@@ -37675,7 +37800,7 @@ mod tests {
     );
     assert_eq!(
       SessionManager::format_notification_preview("   ", true, false),
-      "[收到图片/附件回复]"
+      "[Balasan gambar/lampiran diterima]"
     );
     let long = "啊".repeat(90);
     let out = SessionManager::format_notification_preview(&long, false, false);

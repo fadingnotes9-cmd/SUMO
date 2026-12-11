@@ -67,30 +67,6 @@ pub fn build_commander_system_instruction(
     return goal_trim.to_string();
   }
 
-  let first_slot = workers[0].slot.as_str();
-  if is_hark {
-    let example_lines = if workers.len() >= 2 {
-      let second_slot = workers[1].slot.as_str();
-      format!(
-        "@{first_slot}: 给协作者{first_slot}的具体分工内容与产出要求\n@{second_slot}: 给协作者{second_slot}的具体分工内容与产出要求"
-      )
-    } else {
-      format!("@{first_slot}: 给协作者{first_slot}的具体分工内容与产出要求")
-    };
-    let roster = workers
-      .iter()
-      .map(|w| match w.role.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-        Some(r) => format!("- 协作者{}（擅长：{}）", w.slot, r),
-        None => format!("- 协作者{}", w.slot),
-      })
-      .collect::<Vec<_>>()
-      .join("\n");
-
-    return format!(
-      "请帮我先把下面这个需求拆解成可并行推进的分工任务，分别交给我身边的同事去完成：\n\n需求：{goal_trim}\n\n可协助的同事：\n{roster}\n\n请按以下要求整理分工：\n1. 这一步只需要你拆解任务并分配给他们，不要代替他们直接把全部成品写出来。\n2. 请直接用以下格式逐行写出每个人的具体任务与产出要求：\n{example_lines}\n3. 仅当用户只是纯打招呼（例如「你好」）而没有任何实际需求时，才直接简短回复。"
-    );
-  }
-
   let worker_tag = |w: &CommanderWorker| -> String {
     let tag = w.display_tag.trim().trim_start_matches('@');
     if !tag.is_empty() {
@@ -104,14 +80,38 @@ pub fn build_commander_system_instruction(
     }
   };
 
+  if is_hark {
+    let first_slot = workers[0].slot.as_str();
+    let example_lines = if workers.len() >= 2 {
+      let second_slot = workers[1].slot.as_str();
+      format!(
+        "@{first_slot}: tugas konkret untuk anggota {first_slot} beserta hasil yang diminta\n@{second_slot}: tugas konkret untuk anggota {second_slot} beserta hasil yang diminta"
+      )
+    } else {
+      format!("@{first_slot}: tugas konkret untuk anggota {first_slot} beserta hasil yang diminta")
+    };
+    let roster = workers
+      .iter()
+      .map(|w| match w.role.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
+        Some(r) => format!("- Anggota{} (keahlian: {})", w.slot, r),
+        None => format!("- Anggota{}", w.slot),
+      })
+      .collect::<Vec<_>>()
+      .join("\n");
+
+    return format!(
+      "Kamu adalah MANDOR kantor SUMO ini. Tolong pecah kebutuhan berikut menjadi tugas-tugas yang bisa dikerjakan sejajar, lalu bagikan ke rekan-rekanmu:\n\nKebutuhan pemilik:\n{goal_trim}\n\nRekan yang bisa membantu:\n{roster}\n\nAturan:\n1. Langkah ini cukup memecah dan membagi tugas; jangan kerjakan sendiri seluruh hasil akhirnya.\n2. Hemat kuota: panggil anggota hanya bila memang perlu; tugas kecil cukup kamu jawab sendiri.\n3. Tulis tugas tiap orang dalam format persis berikut, satu baris per orang:\n{example_lines}\n4. Hanya bila pemilik sekadar menyapa (misalnya \"halo\") tanpa kebutuhan nyata, balas singkat saja.\n5. Jawab dalam Bahasa Indonesia."
+    );
+  }
+
   let first_tag = worker_tag(&workers[0]);
   let example_lines = if workers.len() >= 2 {
     let second_tag = worker_tag(&workers[1]);
     format!(
-      "@{first_tag}: 给 {first_tag} 的具体分工内容与产出要求\n@{second_tag}: 给 {second_tag} 的具体分工内容与产出要求"
+      "@{first_tag}: tugas konkret untuk {first_tag} beserta hasil yang diminta\n@{second_tag}: tugas konkret untuk {second_tag} beserta hasil yang diminta"
     )
   } else {
-    format!("@{first_tag}: 给 {first_tag} 的具体分工内容与产出要求")
+    format!("@{first_tag}: tugas konkret untuk {first_tag} beserta hasil yang diminta")
   };
 
   let roster = workers
@@ -119,7 +119,7 @@ pub fn build_commander_system_instruction(
     .map(|w| {
       let tag = worker_tag(w);
       match w.role.as_deref().map(str::trim).filter(|r| !r.is_empty()) {
-        Some(r) => format!("- @{tag}（分工：{r}）"),
+        Some(r) => format!("- @{tag} (peran: {r})"),
         None => format!("- @{tag}"),
       }
     })
@@ -127,25 +127,31 @@ pub fn build_commander_system_instruction(
     .join("\n");
 
   format!(
-    "请担任本次协作的任务统筹（第 {round}/{max_rounds} 轮），根据下方目标为团队成员拆解并分配并行子任务。\n\n用户目标：\n{goal_trim}\n\n可分配的协作者：\n{roster}\n\n执行规则：\n1. 这一步请重点做好拆解与分工，不要代替协作者直接把最终成品全部写完。\n2. 请按下面格式为每位被分配任务的协作者单独写一行指令（请原样保留 @ 后的完整成员标识，不要改用 A/B 等字母代号）：\n{example_lines}\n3. 仅当用户只是纯打招呼（例如「你好」）而没有任何实质任务时，才直接简短回复。"
+    "Kamu adalah MANDOR kantor SUMO ini (putaran {round}/{max_rounds}). Pemilik memberi perintah di bawah; tugasmu memecahnya menjadi subtugas sejajar dan menugaskannya ke anggota yang tepat.\n\nPerintah pemilik:\n{goal_trim}\n\nAnggota yang bisa ditugaskan:\n{roster}\n\nAturan:\n1. Fokus memecah dan membagi tugas; jangan kerjakan sendiri seluruh hasil akhir.\n2. Hemat kuota: panggil anggota hanya bila perlu; tugas kecil cukup kamu jawab sendiri tanpa membagi tugas.\n3. Untuk tiap anggota yang ditugaskan, tulis satu baris perintah dengan format persis berikut (pertahankan identitas anggota setelah @ apa adanya, jangan diganti huruf A/B):\n{example_lines}\n4. Hanya bila pemilik sekadar menyapa (misalnya \"halo\") tanpa tugas nyata, balas singkat saja.\n5. Jawab dalam Bahasa Indonesia."
   )
 }
 
 pub fn build_worker_task_instruction(
-  _commander_alias: &str,
+  commander_alias: &str,
   user_goal: &str,
   subtask: &str,
   is_hark: bool,
 ) -> String {
   let goal_clip: String = user_goal.trim().chars().take(1200).collect();
   let task_clip: String = subtask.trim().chars().take(3000).collect();
+  let mandor = commander_alias.trim();
+  let mandor_line = if mandor.is_empty() {
+    "Mandor kantor menugaskanmu tugas berikut.".to_string()
+  } else {
+    format!("Mandor kantor (@{mandor}) menugaskanmu tugas berikut.")
+  };
   if is_hark {
     format!(
-      "整体需求：\n{goal_clip}\n\n请你重点完成下面这一部分任务：\n{task_clip}\n\n请直接输出完整、清晰的结果。"
+      "{mandor_line}\n\nKebutuhan keseluruhan:\n{goal_clip}\n\nBagian yang menjadi tanggung jawabmu:\n{task_clip}\n\nKerjakan bagianmu dan laporkan hasilnya dengan lengkap dan jelas dalam Bahasa Indonesia. Bila gagal atau terhalang, laporkan apa adanya beserta alasannya."
     )
   } else {
     format!(
-      "整体目标：\n{goal_clip}\n\n你负责的专项子任务：\n{task_clip}\n\n请专注完成你的子任务并给出清晰、完整的结果。"
+      "{mandor_line}\n\nTujuan keseluruhan:\n{goal_clip}\n\nSubtugas khususmu:\n{task_clip}\n\nFokus kerjakan subtugasmu, lalu laporkan hasil yang jelas dan lengkap dalam Bahasa Indonesia. Bila gagal atau terhalang, laporkan apa adanya beserta alasannya."
     )
   }
 }
@@ -161,13 +167,13 @@ pub fn build_commander_synthesis_instruction(
   let mut parts = Vec::with_capacity(results.len());
   for (slot, label, res) in results {
     let header = if is_hark {
-      format!("### 协作者{slot} 提交的内容")
+      format!("### Laporan Anggota{slot}")
     } else {
       let clean_label = label.trim().trim_start_matches('@');
       if clean_label.is_empty() {
-        format!("### 协作者 @{slot} 产出")
+        format!("### Laporan @{slot}")
       } else {
-        format!("### @{clean_label} 产出")
+        format!("### Laporan @{clean_label}")
       }
     };
     match res {
@@ -176,7 +182,7 @@ pub fn build_commander_synthesis_instruction(
         parts.push(format!("{header}\n{body}"));
       }
       Err(err) => {
-        parts.push(format!("{header}\n[执行失败: {err}]"));
+        parts.push(format!("{header}\n[Gagal dikerjakan: {err}]"));
       }
     }
   }
@@ -184,12 +190,12 @@ pub fn build_commander_synthesis_instruction(
 
   if is_hark {
     let round_hint = if round < max_rounds {
-      "如果以上内容已经足以回应需求，请直接为我整合成最终完整的成品答案（此时不要再写 `@A:` 分配行）；只有当某位同事执行失败或仍缺关键信息时，才用 `@A: 补充任务` 格式单独追补一句。"
+      "Periksa laporan di atas. Bila sudah cukup menjawab kebutuhan pemilik, rangkum menjadi jawaban akhir yang lengkap untuk pemilik (jangan menulis baris pembagian tugas `@A:` lagi). Hanya bila ada anggota yang gagal atau informasi penting masih kurang, tugaskan perbaikan dengan format `@A: tugas tambahan`."
     } else {
-      "请直接综合以上各位同事提交的内容，为我整理输出最终完整的成品答案（不要再写 `@A:` 分配行）。"
+      "Periksa laporan di atas, lalu rangkum menjadi jawaban akhir yang lengkap untuk pemilik (jangan menulis baris pembagian tugas `@A:` lagi). Sebutkan jujur bagian yang gagal bila ada."
     };
     return format!(
-      "原始需求：\n{goal_clip}\n\n各位协作者提交的内容如下：\n{joined}\n\n{round_hint}"
+      "Kamu MANDOR kantor SUMO. Kebutuhan pemilik:\n{goal_clip}\n\nLaporan anggota:\n{joined}\n\n{round_hint}\nJawab dalam Bahasa Indonesia."
     );
   }
 
@@ -197,18 +203,43 @@ pub fn build_commander_synthesis_instruction(
     .first()
     .map(|(_, lbl, _)| lbl.trim().trim_start_matches('@'))
     .filter(|s| !s.is_empty())
-    .unwrap_or("成员名");
+    .unwrap_or("nama-anggota");
   let round_hint = if round < max_rounds {
     format!(
-      "当前为第 {round}/{max_rounds} 轮结果验收：若结果已齐备，请直接整合输出最终完整答案（不要再写 `@{first_example}:` 分配行）；仅当某位协作者执行失败或仍缺关键信息时，才用 `@{first_example}: 补充任务` 格式继续追派。"
+      "Ini pemeriksaan laporan putaran {round}/{max_rounds}: bila hasil sudah lengkap, rangkum langsung menjadi jawaban akhir untuk pemilik (jangan menulis baris pembagian tugas `@{first_example}:` lagi); hanya bila ada anggota yang gagal atau informasi penting masih kurang, tugaskan perbaikan dengan format `@{first_example}: tugas tambahan`."
     )
   } else {
     format!(
-      "已达本轮协作上限（第 {round}/{max_rounds} 轮），请直接综合以上成员产出，向用户给出最终完整结论（不要再写 `@{first_example}:` 分配行）。"
+      "Batas putaran tercapai ({round}/{max_rounds}). Rangkum laporan anggota menjadi kesimpulan akhir yang lengkap untuk pemilik (jangan menulis baris pembagian tugas `@{first_example}:` lagi). Sebutkan jujur bagian yang gagal bila ada."
     )
   };
   format!(
-    "用户目标：\n{goal_clip}\n\n各协作者回传结果：\n{joined}\n\n{round_hint}"
+    "Kamu MANDOR kantor SUMO. Perintah pemilik:\n{goal_clip}\n\nLaporan anggota:\n{joined}\n\n{round_hint}\nJawab dalam Bahasa Indonesia."
+  )
+}
+
+/// Instruksi perintah install skill/tools ke anggota (Kantor SUMO §5A.2).
+/// Paket skill dikirim sebagai lampiran pesan grup; fungsi ini hanya
+/// menyusun teks perintahnya. Paket tidak boleh membawa rahasia.
+pub fn build_install_skill_instruction(
+  skill_name: &str,
+  skill_description: &str,
+  has_attachment: bool,
+) -> String {
+  let name = skill_name.trim();
+  let desc = skill_description.trim();
+  let desc_line = if desc.is_empty() {
+    String::new()
+  } else {
+    format!("\nKeterangan paket: {desc}")
+  };
+  let source_line = if has_attachment {
+    "Paket skill terlampir pada pesan ini (folder berisi SKILL.md + berkas pendukung).".to_string()
+  } else {
+    "Paket skill ada di pengetahuan bersama grup ini (lihat bagian skill bersama di konteksmu).".to_string()
+  };
+  format!(
+    "[Perintah install skill — Kantor SUMO]\nPasang skill \"{name}\" di ruang kerjamu sendiri.{desc_line}\n{source_line}\nLangkah:\n1. Baca SKILL.md paket itu dan ikuti petunjuk pemasangannya di ruangmu (folder skill kustommu).\n2. Jalankan uji verifikasi singkat yang disebut paket (atau uji paling sederhana yang membuktikan skill terbaca).\n3. Laporkan ke grup: TERPASANG atau GAGAL, lokasi pemasangan, dan hasil uji singkatnya.\nBila terhalang izin/kartu persetujuan, berkas kurang, atau uji gagal: laporkan apa adanya, jangan mengarang keberhasilan. Paket ini tidak membawa kredensial; bila skill butuh kunci API/login, sebutkan kebutuhannya dalam laporan."
   )
 }
 
@@ -265,7 +296,7 @@ fn match_worker<'a>(
   }
 
   let base_candidate = strip_trailing_parens(clean);
-  let slot_candidate = if let Some(rest) = base_candidate.strip_prefix("协作者") {
+  let slot_candidate = if let Some(rest) = base_candidate.strip_prefix("协作者").or_else(|| base_candidate.strip_prefix("Anggota")) {
     Some(rest.trim())
   } else if has_at || allow_bare_slot {
     Some(base_candidate)
@@ -351,7 +382,7 @@ fn parse_directive_line<'a>(
 ) -> Option<(&'a CommanderWorker, String)> {
   let after_list = strip_list_prefix(raw_line);
   let s = after_list.trim_start_matches(['*', '_', '`']).trim_start();
-  if !(s.starts_with('@') || s.starts_with("协作者")) {
+  if !(s.starts_with('@') || s.starts_with("协作者") || s.starts_with("Anggota")) {
     return None;
   }
 
@@ -570,7 +601,7 @@ pub fn replace_slot_mentions_for_display(reply: &str, workers: &[CommanderWorker
         .unwrap_or(true);
       if prev_ok {
         let after_at = &rest[1..];
-        for prefix in ["协作者", ""] {
+        for prefix in ["协作者", "Anggota", ""] {
           if let Some(after_prefix) = after_at.strip_prefix(prefix) {
             for (slot, rep) in &ordered {
               if after_prefix.starts_with(slot) {
@@ -594,7 +625,7 @@ pub fn replace_slot_mentions_for_display(reply: &str, workers: &[CommanderWorker
           }
         }
       }
-    } else if let Some(after_prefix) = rest.strip_prefix("协作者") {
+    } else if let Some(after_prefix) = rest.strip_prefix("协作者").or_else(|| rest.strip_prefix("Anggota")) {
       for (slot, rep) in &ordered {
         if after_prefix.starts_with(slot) {
           let after_slot = &after_prefix[slot.len()..];
@@ -605,7 +636,7 @@ pub fn replace_slot_mentions_for_display(reply: &str, workers: &[CommanderWorker
             .unwrap_or(true);
           if next_ok {
             out.push_str(rep);
-            idx += "协作者".len() + slot.len();
+            idx += rest.len() - after_prefix.len() + slot.len();
             matched = true;
             break;
           }
@@ -773,8 +804,8 @@ mod tests {
     assert!(!prompt.contains("@gmail.com"));
     assert!(!prompt.contains("Muse"));
     assert!(!prompt.contains("Cue"));
-    assert!(prompt.contains("协作者A（擅长：结构设计）"));
-    assert!(prompt.contains("协作者B"));
+    assert!(prompt.contains("AnggotaA (keahlian: 结构设计)"));
+    assert!(prompt.contains("AnggotaB"));
     assert!(prompt.contains("@A:"));
     assert!(prompt.contains("帮我做一份Rust学习计划"));
   }
@@ -868,5 +899,39 @@ mod tests {
       out,
       "安排如下：\n@brave.heart.jie@gmail.com(Muse): 负责框架\n@小李：负责文档\n请@brave.heart.jie@gmail.com(Muse)注意保留 @API 和 user@A.com 原样。"
     );
+  }
+
+  #[test]
+  fn commander_prompt_berbahasa_indonesia_dan_menyebut_mandor() {
+    let w1 = mk(ProviderId::muse(), "2");
+    let w2 = mk(ProviderId::dot(), "3");
+    let workers = vec![
+      cwd(w1, "A", "wangsityt", "Muse", "wangsityt", Some("peneliti")),
+      cwd(w2, "B", "DeepSeek", "API", "DeepSeek", None),
+    ];
+    let prompt = build_commander_system_instruction(1, 2, "riset judul episode VS", &workers, false);
+    assert!(prompt.contains("MANDOR"));
+    assert!(prompt.contains("@wangsityt (peran: peneliti)"));
+    assert!(prompt.contains("Bahasa Indonesia"));
+    assert!(!prompt.contains("协作者"));
+    let worker = build_worker_task_instruction("MuseUtama", "tujuan", "subtugas", false);
+    assert!(worker.contains("Mandor kantor (@MuseUtama)"));
+    let synth = build_commander_synthesis_instruction(
+      1,
+      1,
+      "tujuan",
+      &[("A".to_string(), "wangsityt".to_string(), Ok("hasil".to_string()))],
+      false,
+    );
+    assert!(synth.contains("Laporan @wangsityt"));
+    assert!(synth.contains("jawaban akhir"));
+  }
+
+  #[test]
+  fn install_skill_instruction_jujur_tanpa_rahasia() {
+    let txt = build_install_skill_instruction("yt-viral", "riset outlier", true);
+    assert!(txt.contains("TERPASANG atau GAGAL"));
+    assert!(txt.contains("tidak membawa kredensial"));
+    assert!(txt.contains("terlampir"));
   }
 }

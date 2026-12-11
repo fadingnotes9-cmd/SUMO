@@ -45,7 +45,7 @@ import {
   type MuatanCadangan,
 } from "./backup";
 
-const VERSI_APLIKASI = "0.4.0";
+const VERSI_APLIKASI = "0.4.2";
 
 export interface Fase2Deps {
   invoke: (cmd: string, args?: any) => Promise<any>;
@@ -391,18 +391,26 @@ function catatUnduhan(nama: string, ukuran: number): void {
   lsTulis(LS.unduhan, daftar.slice(0, 100));
 }
 
-function unduhTeks(namaBerkas: string, isi: string): void {
-  const blob = new Blob([isi], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = namaBerkas;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
-  catatUnduhan(namaBerkas, blob.size);
-  toast(`Mengunduh ${namaBerkas}`);
+/**
+ * Simpan berkas ekspor lewat backend native (save_backup_file):
+ * di Android berkas masuk folder Unduhan lewat MediaStore, sama
+ * seperti ekspor chat. Cara lama (blob + anchor download) di
+ * WebView Android hilang diam-diam — berkas tidak pernah tersimpan
+ * tapi UI mengklaim berhasil (bug ekspor cadangan 0.4.0/0.4.1).
+ * Mengembalikan nama + lokasi tersimpan; gagal = lempar error
+ * beralasan, tidak pura-pura berhasil.
+ */
+async function unduhTeks(
+  namaBerkas: string,
+  isi: string,
+): Promise<{ nama: string; lokasi: string }> {
+  if (!deps) throw new Error("Backend aplikasi belum siap, berkas belum tersimpan.");
+  const hasil = await deps.invoke("save_backup_file", { filename: namaBerkas, content: isi });
+  const nama = String(hasil?.filename || namaBerkas);
+  const lokasi = String(hasil?.savedPath || "");
+  if (!lokasi) throw new Error("Backend tidak melaporkan lokasi berkas tersimpan.");
+  catatUnduhan(nama, new Blob([isi]).size);
+  return { nama, lokasi };
 }
 
 function namaBerkasAman(nama: string): string {
@@ -1048,7 +1056,7 @@ function renderKeamanan(snap: any): string {
   </section>
   <section class="f2-bagian">
     <h3 class="f2-judul-bagian">Cadangan konfigurasi terenkripsi</h3>
-    <p class="f2-catatan">Ekspor daftar akun, grup kantor + mandor, template, perpustakaan skill, inventaris, dan pengaturan aman ke satu berkas <span class="f2-mono">.sumo-backup</span> terenkripsi frasa sandi (PBKDF2 600.000 iterasi + AES-256-GCM). Pindah HP tidak lagi mulai dari nol.</p>
+    <p class="f2-catatan">Ekspor daftar akun, grup kantor + mandor, template, perpustakaan skill, inventaris, dan pengaturan aman ke satu berkas <span class="f2-mono">.sumo-backup</span> terenkripsi frasa sandi (PBKDF2 600.000 iterasi + AES-256-GCM). Berkas hasil ekspor tersimpan di folder <strong>Unduhan</strong> dengan nama <span class="f2-mono">sumo-backup-TANGGAL-JAM.sumo-backup</span> — nama dan lokasinya ditampilkan setelah ekspor. Pindah HP tidak lagi mulai dari nol.</p>
     <p class="f2-catatan"><strong>Tidak pernah ikut ekspor:</strong> semua bentuk kredensial — sesi login/cookie, kunci API mentah (hanya nama provider + label), PIN, token sinkronisasi, kata sandi WebDAV, frasa sync, dan konfigurasi/langganan proxy. Di perangkat baru kamu login ulang dan menempel kunci API lagi.</p>
     <p class="f2-catatan"><strong>Frasa sandi tidak disimpan dan tidak ada jalur pemulihan.</strong> Lupa frasa sandi = berkas cadangan tidak bisa dibuka, selamanya. Simpan frasanya di tempat aman.</p>
     <label class="f2-label" for="f2-cadangan-frasa">Frasa sandi cadangan (minimal 12 karakter)</label>
@@ -1057,7 +1065,7 @@ function renderKeamanan(snap: any): string {
     <input id="f2-cadangan-frasa-ulang" class="f2-input" type="password" autocomplete="new-password" placeholder="Ulangi frasa sandi">
     <button type="button" class="f2-tombol f2-tombol-utama" data-aksi="cadangan-ekspor">Ekspor cadangan terenkripsi</button>
     <label class="f2-label" for="f2-cadangan-berkas">Berkas cadangan untuk impor (.sumo-backup, atau konfigurasi lama v0.6.5)</label>
-    <input id="f2-cadangan-berkas" class="f2-input" type="file" accept=".sumo-backup,.json,application/json">
+    <input id="f2-cadangan-berkas" class="f2-input" type="file">
     <button type="button" class="f2-tombol" data-aksi="cadangan-impor">Impor cadangan</button>
     <p class="f2-catatan" id="f2-cadangan-hasil"></p>
   </section>
@@ -1212,7 +1220,15 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
       s.jenis === "zip"
         ? `# ${s.nama}\n\nArsip .zip — hanya metadata yang dicatat panel Fase 2.\n\n- Ukuran: ${fmtUkuran(s.ukuran)}\n- SHA-256: ${s.sha256}\n- Diimpor: ${fmtWaktu(s.diimporMs)}\n\nIsi arsip tidak diekstrak dan tidak dijalankan oleh panel.\n`
         : s.isi;
-    unduhTeks(`${namaBerkasAman(s.nama.replace(/\.(md|txt|zip)$/i, ""))}.md`, isi);
+    try {
+      const tersimpan = await unduhTeks(
+        `${namaBerkasAman(s.nama.replace(/\.(md|txt|zip)$/i, ""))}.md`,
+        isi,
+      );
+      toast(`Skill tersimpan: ${tersimpan.nama} di ${tersimpan.lokasi}`);
+    } catch (e) {
+      toast(`Gagal menyimpan skill. Alasan: ${teksGalat(e) || "tidak diketahui"}`);
+    }
     return;
   }
   if (aksi === "transfer-catat") {
@@ -1264,7 +1280,15 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
     if (aksi === "template-salin") {
       await salinTeks(t.isi, `Template "${t.judul}" disalin. Tempel dan ganti kurung sikunya.`);
     } else {
-      unduhTeks(`${namaBerkasAman(t.judul)}.md`, `# ${t.judul}\n\n${t.isi}\n`);
+      try {
+        const tersimpan = await unduhTeks(
+          `${namaBerkasAman(t.judul)}.md`,
+          `# ${t.judul}\n\n${t.isi}\n`,
+        );
+        toast(`Template tersimpan: ${tersimpan.nama} di ${tersimpan.lokasi}`);
+      } catch (e) {
+        toast(`Gagal menyimpan template. Alasan: ${teksGalat(e) || "tidak diketahui"}`);
+      }
       renderIsi();
     }
     return;
@@ -1423,11 +1447,20 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
       const isi = await enkripsiCadangan(muatan, frasa, VERSI_APLIKASI);
       kosongkanInput("f2-cadangan-frasa");
       kosongkanInput("f2-cadangan-frasa-ulang");
-      const tanggal = new Date().toISOString().slice(0, 10);
-      unduhTeks(`sumo-cadangan-${tanggal}.sumo-backup`, isi);
-      toast(
-        `Cadangan terenkripsi dibuat: ${muatan.akun.length} akun, ${muatan.grup.length} grup, ${muatan.skill.length} skill, ${muatan.template.length} template. Tanpa kredensial apa pun.`,
-      );
+      const kini = new Date();
+      const pad = (n: number) => String(n).padStart(2, "0");
+      const capWaktu =
+        `${kini.getFullYear()}${pad(kini.getMonth() + 1)}${pad(kini.getDate())}` +
+        `-${pad(kini.getHours())}${pad(kini.getMinutes())}`;
+      const tersimpan = await unduhTeks(`sumo-backup-${capWaktu}.sumo-backup`, isi);
+      const pesan =
+        `Cadangan tersimpan: ${tersimpan.nama} di ${tersimpan.lokasi}. ` +
+        `Isi: ${muatan.akun.length} akun, ${muatan.grup.length} grup, ` +
+        `${muatan.skill.length} skill, ${muatan.template.length} template. ` +
+        `Tanpa kredensial apa pun. Untuk impor, pilih berkas itu di bawah.`;
+      const hasilEl = document.getElementById("f2-cadangan-hasil");
+      if (hasilEl) hasilEl.textContent = pesan;
+      toast(pesan);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Gagal membuat cadangan.");
     }

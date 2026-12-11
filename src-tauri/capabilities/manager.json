@@ -59,6 +59,7 @@
     "allow-cancel-direct-message",
     "allow-retry-direct-message",
     "allow-export-chat-markdown",
+    "allow-save-backup-file",
     "allow-set-protocol-capture-enabled",
     "allow-export-protocol-capture",
     "allow-remove-account",

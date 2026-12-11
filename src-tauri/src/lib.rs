@@ -417,6 +417,145 @@ async fn export_chat_markdown(
   mgr.export_chat_markdown(&app, &filename, &content).await
 }
 
+/// SUMO 0.4.2 — simpan berkas ekspor panel Kantor (cadangan
+/// .sumo-backup, skill/template .md) ke folder Unduhan lewat jalur
+/// native yang sama dengan ekspor chat (Android: MediaStore lewat
+/// plugin account-session). Unduhan blob/anchor di WebView Android
+/// hilang diam-diam tanpa berkas tersimpan (bug ekspor 0.4.0/0.4.1).
+#[tauri::command]
+async fn save_backup_file(
+  app: AppHandle,
+  webview: tauri::Webview,
+  filename: String,
+  content: String,
+) -> Result<session_manager::ExportChatMarkdownResponse, String> {
+  if webview.label() != "manager" {
+    return Err("Hanya halaman pengelola akun yang bisa menyimpan berkas ekspor".to_string());
+  }
+  let filename = {
+    let cleaned: String = filename
+      .trim()
+      .chars()
+      .map(|ch| {
+        if ch.is_control() || matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') {
+          '_'
+        } else {
+          ch
+        }
+      })
+      .collect();
+    let trimmed = cleaned.trim_matches([' ', '.']).to_string();
+    if trimmed.is_empty() {
+      "sumo-backup.sumo-backup".to_string()
+    } else {
+      trimmed
+    }
+  };
+  let mime_type = if filename.to_ascii_lowercase().ends_with(".md") {
+    "text/markdown"
+  } else {
+    "application/octet-stream"
+  };
+
+  #[cfg(desktop)]
+  let saved_path = {
+    let _ = mime_type;
+    let directory = app
+      .path()
+      .download_dir()
+      .ok()
+      .filter(|path| path.is_dir())
+      .or_else(|| app.path().app_data_dir().ok())
+      .ok_or_else(|| "Tidak bisa menemukan folder Unduhan".to_string())?;
+    std::fs::create_dir_all(&directory)
+      .map_err(|err| format!("Gagal membuat folder Unduhan: {err}"))?;
+    let stem = std::path::Path::new(&filename)
+      .file_stem()
+      .and_then(|stem| stem.to_str())
+      .unwrap_or(&filename)
+      .to_string();
+    let suffix = std::path::Path::new(&filename)
+      .extension()
+      .and_then(|ext| ext.to_str())
+      .map(|ext| format!(".{ext}"))
+      .unwrap_or_default();
+    let mut counter = 0;
+    let dest = loop {
+      let candidate = if counter == 0 {
+        directory.join(&filename)
+      } else {
+        directory.join(format!("{stem} ({counter}){suffix}"))
+      };
+      match std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&candidate)
+      {
+        Ok(mut output) => {
+          use std::io::Write;
+          if let Err(err) = output.write_all(content.as_bytes()) {
+            drop(output);
+            let _ = std::fs::remove_file(&candidate);
+            return Err(format!("Gagal menyimpan berkas: {err}"));
+          }
+          break candidate;
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => counter += 1,
+        Err(err) => return Err(format!("Gagal menyimpan berkas: {err}")),
+      }
+    };
+    dest.to_string_lossy().to_string()
+  };
+
+  #[cfg(mobile)]
+  let saved_path = {
+    #[cfg(target_os = "android")]
+    {
+      let directory = app
+        .path()
+        .app_cache_dir()
+        .map_err(|err| err.to_string())?
+        .join("download_staging");
+      std::fs::create_dir_all(&directory)
+        .map_err(|err| format!("Gagal membuat folder sementara unduhan: {err}"))?;
+      let source = directory.join(format!(
+        "sumo-export-{}",
+        std::time::SystemTime::now()
+          .duration_since(std::time::UNIX_EPOCH)
+          .map(|d| d.as_nanos())
+          .unwrap_or(0)
+      ));
+      let result = match std::fs::write(&source, content.as_bytes()) {
+        Ok(()) => platform::mobile::save_download(&app, &source, &filename, mime_type).await,
+        Err(err) => Err(format!("Gagal menyimpan berkas: {err}")),
+      };
+      let _ = std::fs::remove_file(&source);
+      result?
+    }
+    #[cfg(target_os = "ios")]
+    {
+      let _ = mime_type;
+      let directory = app
+        .path()
+        .document_dir()
+        .map_err(|err| err.to_string())?
+        .join("Downloads");
+      std::fs::create_dir_all(&directory)
+        .map_err(|err| format!("Gagal membuat folder Unduhan: {err}"))?;
+      let dest = directory.join(&filename);
+      std::fs::write(&dest, content.as_bytes())
+        .map_err(|err| format!("Gagal menyimpan berkas: {err}"))?;
+      format!("SUMO/Downloads/{filename}")
+    }
+  };
+
+  Ok(session_manager::ExportChatMarkdownResponse {
+    filename,
+    saved_path: Some(saved_path),
+    download_id: None,
+  })
+}
+
 #[tauri::command]
 async fn set_protocol_capture_enabled(
   app: AppHandle,
@@ -2829,6 +2968,7 @@ pub fn run() {
       cancel_direct_message,
       retry_direct_message,
       export_chat_markdown,
+      save_backup_file,
       set_protocol_capture_enabled,
       export_protocol_capture,
       remove_account,

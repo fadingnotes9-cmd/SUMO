@@ -1480,3 +1480,90 @@ html.f2-mode-lancar .f2-kunci-kartu {
   backdrop-filter: none;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
 }
+
+/* ---------- 0.4.2: tata letak bawah grup mobile ----------
+   Keluhan Bagus 12 Des 2026: tombol melayang Kantor menimpa chip
+   Mandor, baris mode + chip anggota bertumpuk sempit di atas kotak
+   pesan. Perbaikan: FAB naik ke atas tumpukan composer (melayang di
+   atas area pesan, bukan di atas kontrol), baris mode dan chip
+   anggota satu baris geser horizontal, target sentuh >= 44px. */
+@media (max-width: 767px) {
+  #sumo-fase2-fab,
+  .f2-fab {
+    right: max(12px, env(safe-area-inset-right, 0px));
+    /* Di atas composer grup (mode + chip + input) dan navigasi bawah,
+       supaya tidak menimpa chip Mandor/mode/anggota maupun tombol Kirim. */
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 252px);
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 18px;
+    font-size: 14px;
+  }
+
+  .mobile-shell .group-composer {
+    gap: 8px;
+    padding: 8px 10px max(env(safe-area-inset-bottom, 0px), 14px);
+  }
+
+  .mobile-shell .group-workflow-bar,
+  .mobile-shell .group-target-chips.grouped {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px;
+    padding: 2px 2px 4px;
+    scroll-padding-inline: 2px;
+  }
+
+  .mobile-shell .group-workflow-bar > *,
+  .mobile-shell .group-target-chips.grouped > *,
+  .mobile-shell .target-category-group,
+  .mobile-shell .target-category-items {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+
+  .mobile-shell .workflow-mode-btn,
+  .mobile-shell .workflow-hop-btn,
+  .mobile-shell .group-target-chip {
+    min-height: 44px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+  }
+
+  .mobile-shell .workflow-commander-select {
+    height: 44px;
+    max-width: 220px;
+    font-size: 12.5px;
+    flex-shrink: 0;
+  }
+
+  .mobile-shell .target-category-badge {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
+
+  .mobile-shell .group-input-row {
+    gap: 6px;
+    align-items: flex-end;
+  }
+
+  .mobile-shell .direct-attach-btn,
+  .mobile-shell .group-send-btn {
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+  }
+
+  .mobile-shell .composer-input-box {
+    min-height: 44px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}

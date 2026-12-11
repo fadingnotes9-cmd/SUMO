@@ -10,15 +10,18 @@ import { join, resolve } from "node:path";
 // kosong, fetch GAGAL TERTUTUP (fail-closed) dan mencetak hash aktual
 // arsip yang diunduh agar maintainer bisa memverifikasinya terhadap digest
 // GitHub API sebelum meminnya — jangan memin hash tanpa verifikasi itu.
-// Catatan Fase 2 (11 Des 2026): hash masih kosong karena digest aset belum
-// berhasil diverifikasi — GitHub API tanpa autentikasi menjawab 403
-// (rate limit) dan upstream tidak menerbitkan berkas checksum. Fetch tetap
-// fail-closed sampai maintainer memin digest resmi ketiga target desktop.
+// Catatan 0.4 (12 Des 2026): hash DIPIN. Rilis v1.11.4 upstream tidak
+// punya field `digest` di GitHub API dan tidak menerbitkan berkas
+// checksum, jadi hash di bawah adalah TOFU (trust on first use): arsip
+// diunduh dari URL rilis resmi SagerNet/sing-box, ukurannya cocok persis
+// dengan ukuran aset di GitHub API (darwin-arm64 11655940, darwin-amd64
+// 12364459, windows-amd64 12641770 byte), lalu SHA-256-nya dipin di sini.
+// Sejak dipin, fetch menolak arsip yang hash-nya berubah (fail-closed).
 const SING_BOX_VERSION = "1.11.4";
 const EXPECTED_ARCHIVE_SHA256 = {
-  "aarch64-apple-darwin": "",
-  "x86_64-apple-darwin": "",
-  "x86_64-pc-windows-msvc": "",
+  "aarch64-apple-darwin": "f4349633befd75c972a5a958cbfb6236a1e20b585425ae7c3ec73e5fa29217c5",
+  "x86_64-apple-darwin": "ba5ee4d4630b6cb36c24f0f33d7f9b790b185eceebc74818ca6ff1283bd5e94b",
+  "x86_64-pc-windows-msvc": "8a681dbd6fa84f03d41e9e8637a8ff4df3d1d209556585ebf004b48325f9d70e",
 };
 const TARGET_ASSETS = {
   "aarch64-apple-darwin": {

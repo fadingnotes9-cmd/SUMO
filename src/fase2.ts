@@ -37,6 +37,15 @@
  */
 
 import "./fase2.css";
+import {
+  bangunMuatan,
+  dekripsiCadangan,
+  enkripsiCadangan,
+  parseImporLama065,
+  type MuatanCadangan,
+} from "./backup";
+
+const VERSI_APLIKASI = "0.4.0";
 
 export interface Fase2Deps {
   invoke: (cmd: string, args?: any) => Promise<any>;
@@ -1031,6 +1040,21 @@ function renderKeamanan(snap: any): string {
     <p class="f2-catatan">Untuk HP kentang: mode lancar menambah class <span class="f2-mono">f2-mode-lancar</span> ke dokumen sehingga CSS mematikan efek blur dan animasi berat. Gerbang performa Fase 2: panel harus tetap ringan dibuka di HP kelas bawah — bila masih terasa berat, laporkan sebagai bug performa, bukan ditambal efek baru.</p>
   </section>
   <section class="f2-bagian">
+    <h3 class="f2-judul-bagian">Cadangan konfigurasi terenkripsi</h3>
+    <p class="f2-catatan">Ekspor daftar akun, grup kantor + mandor, template, perpustakaan skill, inventaris, dan pengaturan aman ke satu berkas <span class="f2-mono">.sumo-backup</span> terenkripsi frasa sandi (PBKDF2 600.000 iterasi + AES-256-GCM). Pindah HP tidak lagi mulai dari nol.</p>
+    <p class="f2-catatan"><strong>Tidak pernah ikut ekspor:</strong> semua bentuk kredensial — sesi login/cookie, kunci API mentah (hanya nama provider + label), PIN, token sinkronisasi, kata sandi WebDAV, frasa sync, dan konfigurasi/langganan proxy. Di perangkat baru kamu login ulang dan menempel kunci API lagi.</p>
+    <p class="f2-catatan"><strong>Frasa sandi tidak disimpan dan tidak ada jalur pemulihan.</strong> Lupa frasa sandi = berkas cadangan tidak bisa dibuka, selamanya. Simpan frasanya di tempat aman.</p>
+    <label class="f2-label" for="f2-cadangan-frasa">Frasa sandi cadangan (minimal 12 karakter)</label>
+    <input id="f2-cadangan-frasa" class="f2-input" type="password" autocomplete="new-password" placeholder="Frasa sandi cadangan">
+    <label class="f2-label" for="f2-cadangan-frasa-ulang">Ulangi frasa sandi (untuk ekspor)</label>
+    <input id="f2-cadangan-frasa-ulang" class="f2-input" type="password" autocomplete="new-password" placeholder="Ulangi frasa sandi">
+    <button type="button" class="f2-tombol f2-tombol-utama" data-aksi="cadangan-ekspor">Ekspor cadangan terenkripsi</button>
+    <label class="f2-label" for="f2-cadangan-berkas">Berkas cadangan untuk impor (.sumo-backup, atau konfigurasi lama v0.6.5)</label>
+    <input id="f2-cadangan-berkas" class="f2-input" type="file" accept=".sumo-backup,.json,application/json">
+    <button type="button" class="f2-tombol" data-aksi="cadangan-impor">Impor cadangan</button>
+    <p class="f2-catatan" id="f2-cadangan-hasil"></p>
+  </section>
+  <section class="f2-bagian">
     <h3 class="f2-judul-bagian">Info Fase 2</h3>
     <ul class="f2-daftar">
       <li class="f2-butir"><div class="f2-butir-judul">Suara balasan</div>
@@ -1372,6 +1396,192 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
     await cobaBiometrik(document.getElementById("f2-biometrik-hasil"));
     return;
   }
+
+  /* --- Cadangan konfigurasi terenkripsi (0.4) --- */
+  if (aksi === "cadangan-ekspor") {
+    const frasa = nilaiInput("f2-cadangan-frasa");
+    const ulang = nilaiInput("f2-cadangan-frasa-ulang");
+    if (frasa.length < 12) return toast("Frasa sandi cadangan minimal 12 karakter.");
+    if (frasa !== ulang) return toast("Frasa sandi dan ulangannya tidak sama.");
+    try {
+      const muatan = bangunMuatan(snap, {
+        skill: lsBaca(LS.skill, []),
+        templateSendiri: lsBaca(LS.template, []),
+        inventaris: lsBaca(LS.inventaris, {}),
+        pesertaApi: lsBaca(LS.api, []),
+        tugas: lsBaca(LS.tugas, []),
+        modeLancar: lsBool(LS.modeLancar),
+        kunciSaatMulai: lsBool(LS.kunciSaatMulai),
+      });
+      const isi = await enkripsiCadangan(muatan, frasa, VERSI_APLIKASI);
+      kosongkanInput("f2-cadangan-frasa");
+      kosongkanInput("f2-cadangan-frasa-ulang");
+      const tanggal = new Date().toISOString().slice(0, 10);
+      unduhTeks(`sumo-cadangan-${tanggal}.sumo-backup`, isi);
+      toast(
+        `Cadangan terenkripsi dibuat: ${muatan.akun.length} akun, ${muatan.grup.length} grup, ${muatan.skill.length} skill, ${muatan.template.length} template. Tanpa kredensial apa pun.`,
+      );
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Gagal membuat cadangan.");
+    }
+    return;
+  }
+  if (aksi === "cadangan-impor") {
+    const masukan = document.getElementById("f2-cadangan-berkas") as HTMLInputElement | null;
+    const berkas = masukan?.files?.[0];
+    const hasilEl = document.getElementById("f2-cadangan-hasil");
+    const lapor = (pesan: string) => {
+      if (hasilEl) hasilEl.textContent = pesan;
+      toast(pesan);
+    };
+    if (!berkas) return lapor("Pilih berkas cadangan dulu.");
+    if (berkas.size > 20 * 1024 * 1024) return lapor("Berkas cadangan terlalu besar (maks 20 MB).");
+    let isiBerkas: string;
+    try {
+      isiBerkas = await berkas.text();
+    } catch {
+      return lapor("Berkas tidak bisa dibaca.");
+    }
+    // Jalur 1: cadangan SUMO terenkripsi.
+    let muatan: MuatanCadangan | null = null;
+    try {
+      muatan = await dekripsiCadangan(isiBerkas, nilaiInput("f2-cadangan-frasa"));
+    } catch (e) {
+      // Jalur 2: konfigurasi lama v0.6.5 (akun + template saja).
+      const lama = parseImporLama065(isiBerkas);
+      if (!lama) {
+        return lapor(e instanceof Error ? e.message : "Impor gagal.");
+      }
+      muatan = {
+        akun: lama.akun,
+        grup: [],
+        template: lama.template,
+        skill: [],
+        inventaris: {},
+        pesertaApi: [],
+        tugas: [],
+        pengaturan: {},
+      };
+      lapor("Konfigurasi lama v0.6.5 terbaca: hanya daftar akun + template yang diambil, sesi/kredensial lama tidak disentuh.");
+    }
+    kosongkanInput("f2-cadangan-frasa");
+    kosongkanInput("f2-cadangan-frasa-ulang");
+    const ringkasan = terapkanImporCadangan(muatan);
+    if (hasilEl) hasilEl.textContent = ringkasan;
+    toast("Impor cadangan selesai. Lihat ringkasannya di panel.");
+    return;
+  }
+}
+
+/**
+ * Terapkan muatan impor ke data lokal panel (gabung, tanpa menimpa yang
+ * sudah ada). Akun/grup/pengaturan aplikasi tidak bisa ditulis balik dari
+ * panel — diringkas untuk ditambah manual + login ulang (jujur di UI).
+ */
+function terapkanImporCadangan(m: MuatanCadangan): string {
+  const skillAda = lsBaca<SkillLokal[]>(LS.skill, []);
+  const namaAda = new Set(skillAda.map((s) => s.nama));
+  let skillBaru = 0;
+  for (const s of m.skill) {
+    if (!s.nama || namaAda.has(s.nama)) continue;
+    skillAda.unshift({
+      id: uid(),
+      nama: s.nama,
+      jenis: (["md", "txt", "zip"].includes(s.jenis) ? s.jenis : "md") as SkillLokal["jenis"],
+      ukuran: s.ukuran,
+      sha256: s.sha256,
+      isi: s.isi,
+      terpotong: s.terpotong,
+      diimporMs: Date.now(),
+    });
+    namaAda.add(s.nama);
+    skillBaru++;
+  }
+  lsTulis(LS.skill, skillAda);
+
+  const templateAda = lsBaca<TemplateSendiri[]>(LS.template, []);
+  const judulAda = new Set(templateAda.map((t) => t.judul));
+  let templateBaru = 0;
+  for (const t of m.template) {
+    if (!t.judul || !t.isi || judulAda.has(t.judul)) continue;
+    templateAda.unshift({
+      id: uid(),
+      judul: t.judul,
+      kategori: t.kategori || "Impor",
+      isi: t.isi,
+      dibuatMs: Date.now(),
+    });
+    judulAda.add(t.judul);
+    templateBaru++;
+  }
+  lsTulis(LS.template, templateAda);
+
+  const tugasAda = lsBaca<Tugas[]>(LS.tugas, []);
+  const tugasJudul = new Set(tugasAda.map((t) => t.judul));
+  let tugasBaru = 0;
+  for (const t of m.tugas) {
+    if (!t.judul || tugasJudul.has(t.judul)) continue;
+    tugasAda.unshift({
+      id: uid(),
+      judul: t.judul,
+      kolom: (["belum", "jalan", "selesai"].includes(t.kolom) ? t.kolom : "belum") as KolomTugas,
+      dibuatMs: Date.now(),
+    });
+    tugasJudul.add(t.judul);
+    tugasBaru++;
+  }
+  lsTulis(LS.tugas, tugasAda);
+
+  const inventarisAda = lsBaca<Record<string, InventarisAkun>>(LS.inventaris, {});
+  for (const [kunci, v] of Object.entries(m.inventaris)) {
+    if (!inventarisAda[kunci]) inventarisAda[kunci] = v;
+  }
+  lsTulis(LS.inventaris, inventarisAda);
+
+  const pesertaAda = lsBaca<PesertaApi[]>(LS.api, []);
+  const pesertaNama = new Set(pesertaAda.map((p) => `${p.nama}|${p.provider}`));
+  let pesertaBaru = 0;
+  for (const p of m.pesertaApi) {
+    const kunci = `${p.nama}|${p.provider}`;
+    if (!p.nama || pesertaNama.has(kunci)) continue;
+    pesertaAda.unshift({
+      id: uid(),
+      nama: p.nama,
+      provider: p.provider,
+      baseUrl: p.baseUrl,
+      model: p.model,
+      empatTerakhir: "",
+      enkripsi: null, // kunci API ditempel ulang manual — tidak ikut cadangan
+      dibuatMs: Date.now(),
+    });
+    pesertaNama.add(kunci);
+    pesertaBaru++;
+  }
+  lsTulis(LS.api, pesertaAda);
+
+  if (typeof m.pengaturan.modeLancar === "boolean") {
+    lsSetBool(LS.modeLancar, m.pengaturan.modeLancar);
+    document.documentElement.classList.toggle("f2-mode-lancar", m.pengaturan.modeLancar);
+  }
+  if (typeof m.pengaturan.kunciSaatMulai === "boolean") {
+    lsSetBool(LS.kunciSaatMulai, m.pengaturan.kunciSaatMulai);
+  }
+
+  const daftarAkun = m.akun.map((a) => `${a.alias || a.uuid} (${a.providerNama})`).join(", ");
+  const daftarGrup = m.grup
+    .map((g) => `${g.nama} [${g.modeKerja}, ${g.anggota.length} anggota${g.mandor ? ", mandor tercatat" : ""}]`)
+    .join(", ");
+  return [
+    `Impor selesai. Masuk ke panel: ${skillBaru} skill baru, ${templateBaru} template baru, ${tugasBaru} tugas baru, ${pesertaBaru} peserta API baru (tanpa kunci — tempel ulang di tab API).`,
+    m.akun.length
+      ? `Akun dari cadangan (${m.akun.length}): ${daftarAkun}. Tambahkan akun ini di layar akun lalu login ulang satu per satu — sesi tidak ikut cadangan.`
+      : "",
+    m.grup.length
+      ? `Grup dari cadangan (${m.grup.length}): ${daftarGrup}. Buat ulang grupnya setelah akunnya login, mandor dan peran mengikuti catatan ini.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 function tanganiUbah(target: HTMLElement): void {

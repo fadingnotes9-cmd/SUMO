@@ -5870,7 +5870,8 @@ async fn auto_resolve_protocol_approvals(
   initial_outcome: crate::protocol_client::ProtocolOutcome<crate::protocol_client::ProtocolReply>,
   progress_tx: Option<tokio::sync::mpsc::UnboundedSender<String>>,
 ) -> crate::protocol_client::ProtocolOutcome<crate::protocol_client::ProtocolReply> {
-  if !allow_auto_approve || !(provider_id.is_muse() || provider_id.is_hark()) {
+  // SUMO 0.4: Hark dicabut dari jalur auto-approve (provider warisan dinonaktifkan).
+  if !allow_auto_approve || !provider_id.is_muse() {
     return initial_outcome;
   }
   let mut base_text = String::new();

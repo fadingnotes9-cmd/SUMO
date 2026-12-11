@@ -1,0 +1,15 @@
+name = "maam-sync-relay"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+routes = [
+  # SUMO: domain relay penulis dibuang; isi custom domain sendiri bila self-host.
+]
+
+[[durable_objects.bindings]]
+name = "RELAY_DROPS"
+class_name = "RelayDropDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RelayDropDO"]

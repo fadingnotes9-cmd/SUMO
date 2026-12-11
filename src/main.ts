@@ -14802,7 +14802,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       maxWarmDesktopViews: Math.max(2, Math.min(24, state.settings.maxWarmDesktopViews ?? 10)),
       idleReclaimMins: Math.max(0, Math.min(180, state.settings.idleReclaimMins ?? 30)),
       silentSyncIntervalMins: state.settings.silentSyncIntervalMins ?? 15,
-      enableProtocolTransport: state.settings.enableProtocolTransport ?? true,
+      enableProtocolTransport: state.settings.enableProtocolTransport ?? false,
       uiZoomPercent: clampUiZoomPercent(state.settings.uiZoomPercent),
       downloadDirectory: state.settings.downloadDirectory ?? "",
       replyNotificationEnabled: state.settings.replyNotificationEnabled ?? true,

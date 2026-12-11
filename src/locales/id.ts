@@ -403,7 +403,7 @@ export const indonesian: Readonly<Record<string, string>> = {
   "重置": "Atur ulang",
   "调整应用内字体与界面显示比例。": "Sesuaikan ukuran teks dan antarmuka di seluruh aplikasi.",
   "同步调整界面与内置网页字号，桌面端也支持 Cmd/Ctrl + +/-/0 快捷缩放，右侧网页支持 Ctrl + 滚轮微调。": "Sesuaikan teks dan UI bersama halaman web tersemat. Juga mendukung Cmd/Ctrl + +/-/0 di desktop dan Ctrl + scroll di dalam halaman.",
-  "启用协议直连加速（Hark / Muse / Cue / 小豆，失败自动回退 WebView）": "Gunakan koneksi langsung untuk Hark, Muse, Cue, dan Xiaodou, dengan cadangan WebView",
+  "启用协议直连加速（Hark / Muse / Cue / 小豆，失败自动回退 WebView）": "Aktifkan Protokol Langsung (Muse / ChatGPT Dot) — wajib agar akun bisa ikut grup di HP",
   "消息提醒与提示音（协议直聊 / 群聊回复）": "Notifikasi dan suara untuk balasan langsung dan grup",
   "测试通知": "Uji notifikasi",
   "AI 回复时弹出系统通知": "Tampilkan notifikasi sistem untuk balasan AI",

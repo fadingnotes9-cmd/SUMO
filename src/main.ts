@@ -14806,7 +14806,7 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       uiZoomPercent: clampUiZoomPercent(state.settings.uiZoomPercent),
       downloadDirectory: state.settings.downloadDirectory ?? "",
       replyNotificationEnabled: state.settings.replyNotificationEnabled ?? true,
-      replySoundEnabled: state.settings.replySoundEnabled ?? true,
+      replySoundEnabled: state.settings.replySoundEnabled ?? false,
       replySoundPreset: resolveReplySoundPreset(state.settings.replySoundPreset).id,
       replySoundVolume: Math.max(10, Math.min(100, state.settings.replySoundVolume ?? 85)),
       replySoundCustomName: state.settings.replySoundCustomName ?? null,
@@ -20574,6 +20574,10 @@ function groupModalVisualSignature(s: ManagerSnapshot): string {
 }
 
 async function bootstrap(): Promise<void> {
+  // SUMO Fase 2: panel Kantor dimuat malas agar cold start tetap ringan.
+  void import("./fase2")
+    .then((m) => m.initFase2({ invoke, getSnapshot: () => snapshot }))
+    .catch(() => undefined);
   document.addEventListener(
     "compositionstart",
     () => {

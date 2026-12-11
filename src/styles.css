@@ -12126,3 +12126,141 @@ body.wx-col-resizing * {
   color: var(--danger);
   word-break: break-word;
 }
+
+/* ============================================================
+   SUMO Fase 2 — polesan visual ala iOS (hanya properti visual,
+   tanpa mengubah struktur/layout lama):
+   navigasi bawah mobile translusen, kartu akun membulat,
+   transisi tab halus. Mode lancar: html.f2-mode-lancar.
+   ============================================================ */
+
+/* Navigasi bawah: kaca translusen di atas garis rambut.
+   Fallback buram penuh bila backdrop-filter tidak didukung. */
+.mobile-bottom-nav {
+  background: var(--list-bg);
+  border-top: 0.5px solid var(--border);
+  box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.05);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .mobile-bottom-nav {
+    background: color-mix(in srgb, var(--list-bg) 78%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+}
+
+.mobile-nav-item {
+  min-height: 48px;
+  border-radius: 14px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: color 0.2s ease, background-color 0.2s ease,
+    transform 0.16s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.mobile-nav-item:active {
+  transform: scale(0.93);
+}
+
+.mobile-nav-item.active {
+  background: var(--primary-soft);
+}
+
+.mobile-nav-icon {
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.mobile-nav-item.active .mobile-nav-icon {
+  transform: translateY(-1px) scale(1.08);
+}
+
+.mobile-nav-label {
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+/* Tab mobile atas: segmented lebih membulat + transisi halus. */
+.mobile-tabs {
+  border-bottom: 0.5px solid var(--border);
+}
+
+.mobile-tab {
+  min-height: 40px;
+  border-radius: 12px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: color 0.2s ease, background-color 0.2s ease,
+    border-color 0.2s ease, box-shadow 0.2s ease,
+    transform 0.16s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.mobile-tab:active {
+  transform: scale(0.97);
+}
+
+.mobile-tab.active {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+}
+
+/* Kartu akun: sudut lebih membulat, bayangan lebih lembut.
+   Warna latar/border tidak disentuh agar tema gelap lama utuh. */
+.account-row {
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 6px 18px rgba(15, 23, 42, 0.04);
+  transition: background-color 0.18s ease, border-color 0.18s ease,
+    box-shadow 0.18s ease, transform 0.18s cubic-bezier(0.32, 0.72, 0.24, 1);
+}
+
+.mobile-shell .account-row {
+  border-radius: 18px;
+}
+
+@media (hover: hover) {
+  .account-row:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.04), 0 10px 26px rgba(15, 23, 42, 0.07);
+  }
+}
+
+.account-row:active {
+  transform: scale(0.99);
+}
+
+/* Mode lancar: tanpa blur/bayangan berat/animasi non-esensial. */
+html.f2-mode-lancar .mobile-bottom-nav {
+  background: var(--list-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+html.f2-mode-lancar .mobile-nav-item,
+html.f2-mode-lancar .mobile-nav-icon,
+html.f2-mode-lancar .mobile-nav-label,
+html.f2-mode-lancar .mobile-tab,
+html.f2-mode-lancar .account-row {
+  transition: none;
+}
+
+html.f2-mode-lancar .account-row,
+html.f2-mode-lancar .mobile-tab.active {
+  box-shadow: none;
+}
+
+html.f2-mode-lancar .mobile-nav-item:active,
+html.f2-mode-lancar .mobile-nav-item.active .mobile-nav-icon,
+html.f2-mode-lancar .mobile-tab:active,
+html.f2-mode-lancar .account-row:hover,
+html.f2-mode-lancar .account-row:active {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-nav-item,
+  .mobile-nav-icon,
+  .mobile-nav-label,
+  .mobile-tab,
+  .account-row {
+    transition-duration: 0.01ms;
+  }
+}

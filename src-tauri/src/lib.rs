@@ -66,6 +66,64 @@ async fn get_manager_state(mgr: State<'_, Arc<SessionManager>>) -> Result<Manage
   Ok(mgr.get_snapshot().await)
 }
 
+// SUMO Fase 2 — PIN aplikasi (Kantor > Keamanan). Jalur ini memakai verifier
+// terpisah di storage.rs (app_pin_*), BUKAN set_store_pin lama yang akan
+// mengenkripsi accounts.json dengan kunci PIN dan mengunci pengguna saat
+// restart. Nama perintah dan argumen {pin} adalah kontrak dengan frontend.
+#[derive(serde::Serialize)]
+struct AppPinStatus {
+  set: bool,
+  unlocked: bool,
+}
+
+fn ensure_manager_webview(webview: &tauri::Webview, aksi: &str) -> Result<(), String> {
+  if webview.label() != "manager" {
+    return Err(format!("Hanya halaman pengelola yang dapat {aksi}"));
+  }
+  Ok(())
+}
+
+#[tauri::command]
+async fn app_pin_status(webview: tauri::Webview) -> Result<AppPinStatus, String> {
+  ensure_manager_webview(&webview, "melihat status PIN aplikasi")?;
+  Ok(AppPinStatus {
+    set: storage::app_pin_is_set()?,
+    unlocked: storage::app_pin_gate_is_unlocked() || storage::store_pin_is_unlocked(),
+  })
+}
+
+#[tauri::command]
+async fn app_pin_set(webview: tauri::Webview, pin: String) -> Result<(), String> {
+  ensure_manager_webview(&webview, "mengatur PIN aplikasi")?;
+  // PBKDF2 210 ribu iterasi jangan memblokir executor async.
+  tauri::async_runtime::spawn_blocking(move || storage::app_pin_set(&pin))
+    .await
+    .map_err(|_| "mengatur PIN aplikasi gagal dijalankan".to_string())?
+}
+
+#[tauri::command]
+async fn app_pin_unlock(webview: tauri::Webview, pin: String) -> Result<bool, String> {
+  ensure_manager_webview(&webview, "membuka PIN aplikasi")?;
+  tauri::async_runtime::spawn_blocking(move || storage::app_pin_unlock(&pin))
+    .await
+    .map_err(|_| "membuka PIN aplikasi gagal dijalankan".to_string())?
+}
+
+#[tauri::command]
+async fn app_pin_lock(webview: tauri::Webview) -> Result<(), String> {
+  ensure_manager_webview(&webview, "mengunci PIN aplikasi")?;
+  storage::app_pin_lock();
+  Ok(())
+}
+
+#[tauri::command]
+async fn app_pin_remove(webview: tauri::Webview, pin: String) -> Result<bool, String> {
+  ensure_manager_webview(&webview, "menghapus PIN aplikasi")?;
+  tauri::async_runtime::spawn_blocking(move || storage::app_pin_remove(&pin))
+    .await
+    .map_err(|_| "menghapus PIN aplikasi gagal dijalankan".to_string())?
+}
+
 #[tauri::command]
 async fn select_provider(
   app: AppHandle,
@@ -763,7 +821,7 @@ async fn set_app_language(
   }
 
   #[cfg(mobile)]
-  platform::mobile::set_ui_language(&app, english).await?;
+  platform::mobile::set_ui_language(&app, &language).await?;
 
   Ok(())
 }
@@ -2740,6 +2798,11 @@ pub fn run() {
     })
     .invoke_handler(tauri::generate_handler![
       get_manager_state,
+      app_pin_status,
+      app_pin_set,
+      app_pin_unlock,
+      app_pin_lock,
+      app_pin_remove,
       select_provider,
       add_account,
       rename_account,

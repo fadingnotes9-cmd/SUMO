@@ -633,7 +633,7 @@ impl Default for AppSettings {
       silent_sync_interval_mins: default_silent_sync_interval_mins(),
       enable_protocol_transport: false,
       reply_notification_enabled: true,
-      reply_sound_enabled: true,
+      reply_sound_enabled: false,
       reply_sound_preset: default_reply_sound_preset(),
       reply_sound_volume: default_reply_sound_volume(),
       reply_sound_custom_name: None,
@@ -1290,9 +1290,15 @@ pub fn now_ms() -> u64 {
 //   di berkas terpisah `.sumo-device-key` di direktori data yang sama
 //   (mode 0600 di Unix). Envelope mencatat keySource="device". Ini melindungi
 //   accounts.json yang tersalin sendiri, TETAPI bukan pengganti PIN: siapa
-//   pun yang membaca kedua berkas bisa mendekripsi. UI PIN adalah pekerjaan
-//   Fase 0 lanjutan; begitu PIN diatur dan dibuka, penulisan berikutnya
-//   otomatis beralih ke kunci PIN.
+//   pun yang membaca kedua berkas bisa mendekripsi.
+// - PIN APLIKASI Fase 2 TIDAK memakai jalur set_store_pin di atas: jalur itu
+//   membuat penulisan berikutnya mengenkripsi accounts.json dengan kunci PIN,
+//   lalu saat restart load gagal (store kosong di memori, simpan ditolak,
+//   tidak ada jalur reload) sehingga pengguna terkunci. UI PIN Fase 2 memakai
+//   verifier terpisah `.sumo-pin-verifier.json` (salt + hash PBKDF2, bukan
+//   PIN plaintext) dan gerbang sesi `pin_gate_unlocked`; membuka gerbang itu
+//   tidak mengubah kunci enkripsi store. set_store_pin dipertahankan hanya
+//   untuk kompatibilitas envelope keySource="pin" lama.
 // - Berkas plaintext lama tetap terbaca sekali, lalu ditulis ulang
 //   terenkripsi (migrasi di load_or_migrate_store).
 // - save_store_atomic menolak menimpa envelope PIN saat PIN belum dibuka,
@@ -1342,8 +1348,10 @@ fn remembered_store_dir() -> Option<PathBuf> {
   store_dir_state().lock().ok().and_then(|g| g.clone())
 }
 
-/// Buka kunci PIN aplikasi untuk sesi ini (dipanggil UI PIN Fase 0 lanjutan
-/// setelah pengguna memasukkan PIN). `None` mengunci kembali.
+/// Jalur LAMA: membuka PIN sebagai kunci enkripsi store untuk sesi ini.
+/// JANGAN dipanggil UI PIN Fase 2 (lihat catatan verifier di bawah) — UI itu
+/// memakai app_pin_set/app_pin_unlock. Fungsi ini hanya dipertahankan agar
+/// envelope keySource="pin" lama tetap bisa dibuka. `None` mengunci kembali.
 pub fn set_store_pin(pin: Option<&str>) -> Result<(), String> {
   let next = match pin {
     Some(raw) => {
@@ -1394,16 +1402,224 @@ pub fn verify_store_pin(candidate: &str) -> bool {
 }
 
 /// Gerbang PIN untuk fitur berisiko (P3/P4): fitur hanya boleh menyala bila
-/// PIN aplikasi sudah dibuka di sesi ini. UI PIN belum ada (Fase 0 lanjutan),
-/// jadi sampai UI itu masuk fitur-fitur ini terkunci mati — disengaja.
+/// gerbang PIN aplikasi sudah dibuka di sesi ini (verifier Fase 2), atau
+/// PIN store lama sedang terbuka (kompatibilitas envelope keySource="pin").
 pub fn require_pin_gate(feature: &str) -> Result<(), String> {
-  if store_pin_is_unlocked() {
+  if app_pin_gate_is_unlocked() || store_pin_is_unlocked() {
     Ok(())
   } else {
     Err(format!(
-      "{feature} terkunci: buka PIN aplikasi dulu (UI PIN Fase 0 lanjutan belum terpasang)"
+      "{feature} terkunci: buka PIN aplikasi dulu di Kantor > Keamanan (UI PIN Fase 2). Bila PIN belum diatur, atur dulu di tempat yang sama."
     ))
   }
+}
+
+// ---------------------------------------------------------------------------
+// SUMO Fase 2 — PIN aplikasi (verifier terpisah, BUKAN kunci enkripsi store).
+//
+// Berkas `.sumo-pin-verifier.json` di direktori store hanya menyimpan salt
+// acak + hash PBKDF2-HMAC-SHA256 (210.000 iterasi, sama dengan KDF envelope)
+// dari PIN; PIN plaintext tidak pernah ditulis. Status terbuka adalah state
+// sesi `pin_gate_unlocked` yang terpisah dari `store_pin_state`, sehingga
+// mengatur/membuka/mengunci PIN tidak pernah mengubah cara accounts.json
+// dienkripsi dan tidak bisa mengunci pengguna keluar dari datanya sendiri.
+const APP_PIN_VERIFIER_FILE_NAME: &str = ".sumo-pin-verifier.json";
+const APP_PIN_VERIFIER_VERSION: u32 = 1;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AppPinVerifier {
+  version: u32,
+  kdf: String,
+  iterations: u32,
+  salt_b64: String,
+  hash_b64: String,
+}
+
+fn pin_gate_state() -> &'static Mutex<bool> {
+  static STATE: OnceLock<Mutex<bool>> = OnceLock::new();
+  STATE.get_or_init(|| Mutex::new(false))
+}
+
+/// Apakah gerbang PIN Fase 2 sedang terbuka di sesi ini.
+pub fn app_pin_gate_is_unlocked() -> bool {
+  pin_gate_state().lock().map(|g| *g).unwrap_or(false)
+}
+
+fn set_pin_gate_unlocked(unlocked: bool) {
+  if let Ok(mut guard) = pin_gate_state().lock() {
+    *guard = unlocked;
+  }
+}
+
+fn app_pin_verifier_path(dir: &Path) -> PathBuf {
+  dir.join(APP_PIN_VERIFIER_FILE_NAME)
+}
+
+fn app_pin_store_dir() -> Result<PathBuf, String> {
+  remembered_store_dir().ok_or_else(|| {
+    "direktori data belum diketahui; tunggu aplikasi selesai memuat data, lalu coba lagi"
+      .to_string()
+  })
+}
+
+fn clean_app_pin(pin: &str) -> Result<&str, String> {
+  let clean = pin.trim();
+  if clean.chars().count() < MIN_APP_PIN_CHARS {
+    return Err(format!("PIN aplikasi minimal {MIN_APP_PIN_CHARS} karakter"));
+  }
+  Ok(clean)
+}
+
+fn app_pin_is_set_in(dir: &Path) -> bool {
+  app_pin_verifier_path(dir).is_file()
+}
+
+/// Apakah PIN aplikasi sudah diatur (berkas verifier ada).
+pub fn app_pin_is_set() -> Result<bool, String> {
+  Ok(app_pin_is_set_in(&app_pin_store_dir()?))
+}
+
+fn write_app_pin_verifier(dir: &Path, pin: &str) -> Result<(), String> {
+  fs::create_dir_all(dir).map_err(|e| format!("membuat direktori data gagal: {e}"))?;
+  let mut salt = [0u8; 32];
+  OsRng.fill_bytes(&mut salt);
+  let hash = derive_pin_key(pin, &salt, STORE_PBKDF2_ITERATIONS);
+  let verifier = AppPinVerifier {
+    version: APP_PIN_VERIFIER_VERSION,
+    kdf: "pbkdf2-sha256".to_string(),
+    iterations: STORE_PBKDF2_ITERATIONS,
+    salt_b64: B64_STANDARD.encode(salt),
+    hash_b64: B64_STANDARD.encode(hash),
+  };
+  let body = serde_json::to_string_pretty(&verifier)
+    .map_err(|e| format!("serialisasi verifier PIN gagal: {e}"))?;
+  let path = app_pin_verifier_path(dir);
+  let tmp = dir.join(format!(
+    ".sumo-pin-verifier.tmp.{}",
+    Uuid::new_v4().simple()
+  ));
+  {
+    let mut file =
+      File::create(&tmp).map_err(|e| format!("membuat berkas verifier PIN gagal: {e}"))?;
+    #[cfg(unix)]
+    {
+      use std::os::unix::fs::PermissionsExt;
+      let _ = fs::set_permissions(&tmp, fs::Permissions::from_mode(0o600));
+    }
+    file
+      .write_all(body.as_bytes())
+      .map_err(|e| format!("menulis berkas verifier PIN gagal: {e}"))?;
+    file
+      .sync_all()
+      .map_err(|e| format!("menyinkronkan berkas verifier PIN gagal: {e}"))?;
+  }
+  fs::rename(&tmp, &path).map_err(|e| {
+    let _ = fs::remove_file(&tmp);
+    format!("menyimpan berkas verifier PIN gagal: {e}")
+  })?;
+  #[cfg(unix)]
+  {
+    use std::os::unix::fs::PermissionsExt;
+    let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+  }
+  Ok(())
+}
+
+fn app_pin_set_in(dir: &Path, pin: &str) -> Result<(), String> {
+  let clean = clean_app_pin(pin)?;
+  write_app_pin_verifier(dir, clean)
+}
+
+/// Atur PIN aplikasi (minimal 6 karakter) lalu langsung buka gerbang sesi.
+/// Bila PIN sudah ada, penggantian hanya boleh saat gerbang sedang terbuka
+/// (atau PIN store lama terbuka), supaya PIN tidak bisa ditimpa tanpa
+/// mengetahui PIN lama.
+pub fn app_pin_set(pin: &str) -> Result<(), String> {
+  let dir = app_pin_store_dir()?;
+  if app_pin_is_set_in(&dir) && !app_pin_gate_is_unlocked() && !store_pin_is_unlocked() {
+    return Err(
+      "PIN aplikasi sudah diatur; buka PIN lama dulu di Kantor > Keamanan sebelum menggantinya"
+        .to_string(),
+    );
+  }
+  app_pin_set_in(&dir, pin)?;
+  set_pin_gate_unlocked(true);
+  Ok(())
+}
+
+/// Verifikasi kandidat PIN terhadap verifier di `dir` tanpa mengubah state
+/// sesi. `Ok(false)` bila PIN belum diatur atau kandidat salah.
+fn app_pin_verify_in(dir: &Path, pin: &str) -> Result<bool, String> {
+  let path = app_pin_verifier_path(dir);
+  let raw = match fs::read_to_string(&path) {
+    Ok(raw) => raw,
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+    Err(e) => return Err(format!("membaca berkas verifier PIN gagal: {e}")),
+  };
+  let verifier: AppPinVerifier = serde_json::from_str(raw.trim())
+    .map_err(|_| "berkas verifier PIN rusak; PIN tidak dapat diverifikasi".to_string())?;
+  if verifier.version != APP_PIN_VERIFIER_VERSION
+    || verifier.kdf != "pbkdf2-sha256"
+    || !(10_000..=1_000_000).contains(&verifier.iterations)
+  {
+    return Err("parameter verifier PIN tidak didukung".to_string());
+  }
+  let salt = B64_STANDARD
+    .decode(verifier.salt_b64.trim())
+    .map_err(|_| "berkas verifier PIN rusak (salt)".to_string())?;
+  let expected = B64_STANDARD
+    .decode(verifier.hash_b64.trim())
+    .map_err(|_| "berkas verifier PIN rusak (hash)".to_string())?;
+  if salt.len() < 16 || expected.len() != 32 {
+    return Err("berkas verifier PIN rusak (panjang salt/hash)".to_string());
+  }
+  let candidate = derive_pin_key(pin.trim(), &salt, verifier.iterations);
+  // Perbandingan konstan-waktu atas hash 32 byte.
+  let mut diff = 0u8;
+  for i in 0..32 {
+    diff |= candidate[i] ^ expected[i];
+  }
+  Ok(diff == 0)
+}
+
+/// Buka gerbang PIN sesi bila kandidat benar. PIN salah mengembalikan
+/// `Ok(false)` dan tidak mengubah state gerbang.
+pub fn app_pin_unlock(pin: &str) -> Result<bool, String> {
+  let dir = app_pin_store_dir()?;
+  let ok = app_pin_verify_in(&dir, pin)?;
+  if ok {
+    set_pin_gate_unlocked(true);
+  }
+  Ok(ok)
+}
+
+/// Kunci kembali gerbang PIN sesi. Tidak menyentuh PIN store lama, supaya
+/// sesi yang sedang membuka envelope keySource="pin" tidak rusak.
+pub fn app_pin_lock() {
+  set_pin_gate_unlocked(false);
+}
+
+fn app_pin_remove_in(dir: &Path, pin: &str) -> Result<bool, String> {
+  if !app_pin_verify_in(dir, pin)? {
+    return Ok(false);
+  }
+  match fs::remove_file(app_pin_verifier_path(dir)) {
+    Ok(()) => Ok(true),
+    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(true),
+    Err(e) => Err(format!("menghapus berkas verifier PIN gagal: {e}")),
+  }
+}
+
+/// Hapus PIN aplikasi setelah kandidat terverifikasi, lalu kunci gerbang
+/// sesi. PIN salah mengembalikan `Ok(false)` dan verifier tetap ada.
+pub fn app_pin_remove(pin: &str) -> Result<bool, String> {
+  let dir = app_pin_store_dir()?;
+  let removed = app_pin_remove_in(&dir, pin)?;
+  if removed {
+    set_pin_gate_unlocked(false);
+  }
+  Ok(removed)
 }
 
 fn device_key_path(dir: &Path) -> PathBuf {
@@ -3784,7 +4000,7 @@ mod tests {
     let (migrated, _) = migrate_from_value(legacy).expect("migrate legacy settings");
     assert!(migrated.settings.reply_notification_enabled);
     assert_eq!(migrated.settings.ui_zoom_percent, 100);
-    assert!(migrated.settings.reply_sound_enabled);
+    assert!(!migrated.settings.reply_sound_enabled);
     assert_eq!(migrated.settings.reply_sound_preset, "crystal");
     assert_eq!(migrated.settings.reply_sound_volume, 85);
     assert!(migrated.settings.reply_sound_custom_name.is_none());
@@ -4125,6 +4341,44 @@ mod tests {
       reloaded.store.settings.webdav.sync_passphrase,
       "passphrase-rahasia-123"
     );
+    let _ = std::fs::remove_dir_all(&temp_dir);
+  }
+
+  #[test]
+  fn app_pin_verifier_set_unlock_remove_di_temp_dir() {
+    use super::*;
+    let temp_dir = std::env::temp_dir().join(format!("sumo-pin-verifier-test-{}", Uuid::new_v4()));
+    std::fs::create_dir_all(&temp_dir).expect("buat temp dir");
+
+    // Belum diatur: tidak ada verifier, verifikasi selalu false.
+    assert!(!app_pin_is_set_in(&temp_dir));
+    assert_eq!(app_pin_verify_in(&temp_dir, "123456"), Ok(false));
+
+    // PIN terlalu pendek ditolak dan tidak menulis verifier.
+    assert!(app_pin_set_in(&temp_dir, "12345").is_err());
+    assert!(!app_pin_is_set_in(&temp_dir));
+
+    app_pin_set_in(&temp_dir, "pin-rahasia-42").expect("atur PIN");
+    assert!(app_pin_is_set_in(&temp_dir));
+
+    // Berkas verifier tidak boleh mengandung PIN plaintext.
+    let on_disk =
+      std::fs::read_to_string(temp_dir.join(APP_PIN_VERIFIER_FILE_NAME)).expect("baca verifier");
+    assert!(!on_disk.contains("pin-rahasia-42"));
+    assert!(on_disk.contains("pbkdf2-sha256"));
+
+    // PIN benar lolos, PIN salah tidak.
+    assert_eq!(app_pin_verify_in(&temp_dir, "pin-rahasia-42"), Ok(true));
+    assert_eq!(app_pin_verify_in(&temp_dir, "pin-salah-42"), Ok(false));
+
+    // Hapus dengan PIN salah: verifier tetap ada.
+    assert_eq!(app_pin_remove_in(&temp_dir, "pin-salah-42"), Ok(false));
+    assert!(app_pin_is_set_in(&temp_dir));
+
+    // Hapus dengan PIN benar: verifier hilang.
+    assert_eq!(app_pin_remove_in(&temp_dir, "pin-rahasia-42"), Ok(true));
+    assert!(!app_pin_is_set_in(&temp_dir));
+
     let _ = std::fs::remove_dir_all(&temp_dir);
   }
 }

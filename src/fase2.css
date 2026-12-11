@@ -1,0 +1,1482 @@
+/* ============================================================
+   SUMO Fase 2 — UI Kantor & layar kunci PIN
+   Elegan ala iOS: kaca translusen (backdrop-filter + fallback
+   buram), sudut membulat besar, tipografi sistem, gerak hanya
+   transform/opacity (60fps), target sentuh >= 44px, safe-area.
+
+   Kontrak dengan fase2.ts (pekerja panel):
+   - #sumo-fase2-fab    tombol melayang "Kantor"
+   - #sumo-fase2-panel  panel layar penuh
+   - #sumo-fase2-lock   layar kunci PIN
+   - class berawalan f2- untuk isi panel
+   - html.f2-mode-lancar  mode performa: tanpa blur/bayangan
+     berat/animasi non-esensial (gerbang Fase 2)
+   Tema mengikuti aplikasi: html[data-theme="dark"|"light"];
+   bila atribut belum terpasang, mengikuti prefers-color-scheme.
+   Berkas ini harus diimpor sekali (mis. di fase2.ts):
+     import "./fase2.css";
+   ============================================================ */
+
+/* ---------- Token ---------- */
+:root {
+  --f2-accent: var(--primary, #0064e0);
+  --f2-accent-soft: var(--primary-soft, rgba(0, 100, 224, 0.11));
+  --f2-on-accent: #ffffff;
+  --f2-danger: var(--danger, #ef4444);
+  --f2-danger-soft: var(--danger-soft, #fef2f2);
+  --f2-ok: var(--online, #10b981);
+  --f2-warn: #d97706;
+
+  --f2-text: #111827;
+  --f2-text-sub: #5b6b82;
+  --f2-text-muted: #94a3b8;
+
+  /* Permukaan kaca: dipakai bersama backdrop-filter.
+     Tanpa dukungan blur, @supports di bawah menaikkan opasitas. */
+  --f2-glass: rgba(255, 255, 255, 0.72);
+  --f2-glass-strong: rgba(255, 255, 255, 0.86);
+  --f2-panel-bg: rgba(247, 249, 252, 0.82);
+  --f2-solid: #ffffff;
+  --f2-solid-soft: #f2f5fa;
+  --f2-fill: rgba(118, 128, 150, 0.12); /* isian segmented/input ala iOS */
+  --f2-fill-strong: rgba(118, 128, 150, 0.2);
+  --f2-hairline: rgba(15, 23, 42, 0.09);
+  --f2-hairline-strong: rgba(15, 23, 42, 0.16);
+
+  --f2-radius-s: 12px;
+  --f2-radius-m: 16px;
+  --f2-radius-l: 20px;
+  --f2-radius-xl: 24px;
+  --f2-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06);
+  --f2-shadow-float: 0 4px 14px rgba(15, 23, 42, 0.14), 0 18px 44px rgba(15, 23, 42, 0.2);
+  --f2-blur: blur(24px) saturate(180%);
+  --f2-blur-soft: blur(16px) saturate(160%);
+  --f2-ease: cubic-bezier(0.32, 0.72, 0.24, 1); /* kurva ala iOS */
+  --f2-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Gelap dari sistem, hanya bila aplikasi belum menentukan tema.
+   (main.ts selalu memasang data-theme; ini jaring pengaman.) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --f2-text: #f1f5f9;
+    --f2-text-sub: #a7b4c8;
+    --f2-text-muted: #64748b;
+    --f2-glass: rgba(28, 36, 52, 0.68);
+    --f2-glass-strong: rgba(30, 39, 56, 0.86);
+    --f2-panel-bg: rgba(15, 20, 31, 0.84);
+    --f2-solid: #1b2334;
+    --f2-solid-soft: #151b28;
+    --f2-fill: rgba(148, 163, 184, 0.16);
+    --f2-fill-strong: rgba(148, 163, 184, 0.26);
+    --f2-hairline: rgba(241, 245, 249, 0.1);
+    --f2-hairline-strong: rgba(241, 245, 249, 0.18);
+    --f2-warn: #fbbf24;
+    --f2-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.32);
+    --f2-shadow-float: 0 4px 14px rgba(0, 0, 0, 0.4), 0 18px 44px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* Gelap pilihan aplikasi — menang atas preferensi sistem. */
+:root[data-theme="dark"] {
+  --f2-text: #f1f5f9;
+  --f2-text-sub: #a7b4c8;
+  --f2-text-muted: #64748b;
+  --f2-glass: rgba(28, 36, 52, 0.68);
+  --f2-glass-strong: rgba(30, 39, 56, 0.86);
+  --f2-panel-bg: rgba(15, 20, 31, 0.84);
+  --f2-solid: #1b2334;
+  --f2-solid-soft: #151b28;
+  --f2-fill: rgba(148, 163, 184, 0.16);
+  --f2-fill-strong: rgba(148, 163, 184, 0.26);
+  --f2-hairline: rgba(241, 245, 249, 0.1);
+  --f2-hairline-strong: rgba(241, 245, 249, 0.18);
+  --f2-warn: #fbbf24;
+  --f2-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px rgba(0, 0, 0, 0.32);
+  --f2-shadow-float: 0 4px 14px rgba(0, 0, 0, 0.4), 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+
+/* Tanpa backdrop-filter: permukaan jadi hampir buram agar teks
+   tetap terbaca di WebView lama. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --f2-glass: rgba(255, 255, 255, 0.96);
+    --f2-glass-strong: #ffffff;
+    --f2-panel-bg: #f7f9fc;
+  }
+  :root[data-theme="dark"] {
+    --f2-glass: rgba(27, 35, 52, 0.97);
+    --f2-glass-strong: #1e2738;
+    --f2-panel-bg: #0f141f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --f2-glass: rgba(27, 35, 52, 0.97);
+      --f2-glass-strong: #1e2738;
+      --f2-panel-bg: #0f141f;
+    }
+  }
+}
+
+/* Pengguna meminta transparansi dikurangi: hormati. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --f2-glass: var(--f2-solid);
+    --f2-glass-strong: var(--f2-solid);
+    --f2-panel-bg: var(--f2-solid-soft);
+  }
+}
+
+/* ---------- Dasar bersama ---------- */
+#sumo-fase2-fab,
+#sumo-fase2-panel,
+#sumo-fase2-lock,
+.f2-toast {
+  font-family: var(--f2-font);
+  color: var(--f2-text);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#sumo-fase2-panel *,
+#sumo-fase2-panel *::before,
+#sumo-fase2-panel *::after,
+#sumo-fase2-lock *,
+#sumo-fase2-lock *::before,
+#sumo-fase2-lock *::after {
+  box-sizing: border-box;
+}
+
+#sumo-fase2-fab[hidden],
+#sumo-fase2-panel[hidden],
+#sumo-fase2-lock[hidden],
+.f2-hidden {
+  display: none !important;
+}
+
+/* ---------- Tombol melayang Kantor (FAB) ---------- */
+#sumo-fase2-fab,
+.f2-fab {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  /* Di atas navigasi bawah mobile (~64px) + safe-area. */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+  z-index: 940; /* di bawah modal lama (950), di atas isi */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 20px;
+  border: 1px solid var(--f2-hairline-strong);
+  border-radius: 999px;
+  background: var(--f2-glass-strong);
+  -webkit-backdrop-filter: var(--f2-blur);
+  backdrop-filter: var(--f2-blur);
+  box-shadow: var(--f2-shadow-float);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  animation: f2-pop 0.45s var(--f2-ease) both;
+  transition: transform 0.18s var(--f2-ease), opacity 0.18s ease;
+}
+
+#sumo-fase2-fab:active {
+  transform: scale(0.94);
+}
+
+@media (min-width: 768px) {
+  #sumo-fase2-fab {
+    right: 24px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  }
+}
+
+/* ---------- Panel layar penuh ---------- */
+#sumo-fase2-panel,
+.f2-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--f2-panel-bg);
+  -webkit-backdrop-filter: var(--f2-blur);
+  backdrop-filter: var(--f2-blur);
+  padding:
+    calc(env(safe-area-inset-top, 0px) + 20px)
+    max(16px, env(safe-area-inset-right, 0px))
+    calc(env(safe-area-inset-bottom, 0px) + 32px)
+    max(16px, env(safe-area-inset-left, 0px));
+  font-size: 15px;
+  line-height: 1.45;
+  animation: f2-panel-in 0.38s var(--f2-ease) both;
+}
+
+/* Isi panel tidak melebar tanpa batas di layar besar. */
+#sumo-fase2-panel > * {
+  max-width: 880px;
+  margin-inline: auto;
+}
+
+@keyframes f2-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes f2-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.8) translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes f2-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- Tipografi ---------- */
+.f2-title {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -0.022em;
+  color: var(--f2-text);
+  margin: 0 0 4px;
+}
+
+.f2-subtitle {
+  font-size: 15px;
+  line-height: 1.4;
+  font-weight: 450;
+  color: var(--f2-text-sub);
+  margin: 0 0 16px;
+}
+
+#sumo-fase2-panel h1,
+#sumo-fase2-panel h2,
+#sumo-fase2-panel h3 {
+  letter-spacing: -0.018em;
+  color: var(--f2-text);
+}
+
+#sumo-fase2-panel p {
+  color: var(--f2-text-sub);
+}
+
+/* ---------- Baris & tata letak umum ---------- */
+.f2-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.f2-row > * {
+  min-width: 0;
+}
+
+.f2-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 12px;
+}
+
+.f2-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.f2-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px 16px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-m);
+  background: var(--f2-glass);
+  -webkit-backdrop-filter: var(--f2-blur-soft);
+  backdrop-filter: var(--f2-blur-soft);
+  color: var(--f2-text);
+  animation: f2-fade-in 0.3s var(--f2-ease) both;
+}
+
+/* ---------- Kartu ---------- */
+.f2-card {
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-l);
+  background: var(--f2-glass);
+  -webkit-backdrop-filter: var(--f2-blur-soft);
+  backdrop-filter: var(--f2-blur-soft);
+  box-shadow: var(--f2-shadow-card);
+  padding: 18px;
+  color: var(--f2-text);
+  animation: f2-fade-in 0.32s var(--f2-ease) both;
+}
+
+/* ---------- Tab ala segmented control iOS ---------- */
+.f2-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 0 16px;
+  border-radius: 14px;
+  background: var(--f2-fill);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.f2-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.f2-tab {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--f2-text-sub);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.18s var(--f2-ease), opacity 0.18s ease,
+    background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.f2-tab:active {
+  transform: scale(0.97);
+}
+
+.f2-tab.active,
+.f2-tab[aria-selected="true"] {
+  background: var(--f2-solid);
+  color: var(--f2-text);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12), 0 0 0 0.5px var(--f2-hairline);
+}
+
+:root[data-theme="dark"] .f2-tab.active,
+:root[data-theme="dark"] .f2-tab[aria-selected="true"] {
+  background: var(--f2-fill-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 0 0 0.5px var(--f2-hairline-strong);
+}
+
+/* ---------- Tombol ---------- */
+.f2-btn,
+#sumo-fase2-panel button,
+#sumo-fase2-lock button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: 14px;
+  background: var(--f2-glass-strong);
+  color: var(--f2-text);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.16s var(--f2-ease), opacity 0.16s ease,
+    background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.f2-btn:active,
+#sumo-fase2-panel button:active,
+#sumo-fase2-lock button:active {
+  transform: scale(0.97);
+  opacity: 0.88;
+}
+
+.f2-btn:disabled,
+#sumo-fase2-panel button:disabled,
+#sumo-fase2-lock button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+
+.f2-btn-primary,
+#sumo-fase2-panel .f2-btn-primary,
+#sumo-fase2-lock .f2-btn-primary {
+  border-color: transparent;
+  background: var(--f2-accent);
+  color: var(--f2-on-accent);
+  box-shadow: 0 6px 18px var(--f2-accent-soft);
+}
+
+.f2-btn-secondary {
+  background: var(--f2-fill);
+  border-color: transparent;
+  color: var(--f2-accent);
+}
+
+.f2-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--f2-accent);
+  box-shadow: none;
+}
+
+.f2-btn-danger {
+  background: var(--f2-danger-soft);
+  border-color: transparent;
+  color: var(--f2-danger);
+}
+
+/* Tab di dalam panel jangan ikut gaya tombol generik di atas. */
+#sumo-fase2-panel .f2-tab {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+#sumo-fase2-panel .f2-tab.active,
+#sumo-fase2-panel .f2-tab[aria-selected="true"] {
+  background: var(--f2-solid);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12), 0 0 0 0.5px var(--f2-hairline);
+}
+
+:root[data-theme="dark"] #sumo-fase2-panel .f2-tab.active,
+:root[data-theme="dark"] #sumo-fase2-panel .f2-tab[aria-selected="true"] {
+  background: var(--f2-fill-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 0 0 0.5px var(--f2-hairline-strong);
+}
+
+/* ---------- Input / select / textarea ---------- */
+.f2-input,
+.f2-select,
+#sumo-fase2-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+#sumo-fase2-panel select,
+#sumo-fase2-panel textarea,
+#sumo-fase2-lock input:not([type="checkbox"]):not([type="radio"]) {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: 14px;
+  background: var(--f2-glass-strong);
+  color: var(--f2-text);
+  font-family: inherit;
+  /* 16px mencegah zoom otomatis iOS saat fokus. */
+  font-size: 16px;
+  line-height: 1.35;
+  outline: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+#sumo-fase2-panel textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.f2-select,
+#sumo-fase2-panel select {
+  padding-right: 42px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 16px center;
+}
+
+.f2-input::placeholder,
+#sumo-fase2-panel input::placeholder,
+#sumo-fase2-panel textarea::placeholder {
+  color: var(--f2-text-muted);
+}
+
+.f2-input:focus,
+.f2-select:focus,
+#sumo-fase2-panel input:focus,
+#sumo-fase2-panel select:focus,
+#sumo-fase2-panel textarea:focus,
+#sumo-fase2-lock input:focus {
+  border-color: var(--f2-accent);
+  box-shadow: 0 0 0 4px var(--f2-accent-soft);
+}
+
+#sumo-fase2-panel label:not(.f2-toggle) {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--f2-text-sub);
+  margin: 0 0 6px;
+}
+
+#sumo-fase2-panel input[type="checkbox"]:not(.f2-toggle),
+#sumo-fase2-panel input[type="radio"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--f2-accent);
+  vertical-align: middle;
+}
+
+/* ---------- Saklar (toggle) ala iOS ---------- */
+/* Bentuk 1: <input type="checkbox" class="f2-toggle"> */
+input[type="checkbox"].f2-toggle,
+#sumo-fase2-panel input[type="checkbox"].f2-toggle {
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  min-height: 31px;
+  margin: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--f2-fill-strong);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.25s ease;
+}
+
+input[type="checkbox"].f2-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+  transition: transform 0.25s var(--f2-ease);
+}
+
+input[type="checkbox"].f2-toggle:checked {
+  background: var(--f2-ok);
+}
+
+input[type="checkbox"].f2-toggle:checked::after {
+  transform: translateX(20px);
+}
+
+/* Bentuk 2: pembungkus label/button .f2-toggle berisi checkbox,
+   atau tombol dengan aria-pressed. Area sentuh tetap >= 44px. */
+.f2-toggle:not(input) {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--f2-text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button.f2-toggle[aria-pressed="true"] {
+  background: var(--f2-accent-soft);
+  border-color: transparent;
+  color: var(--f2-accent);
+}
+
+/* ---------- Lencana (badge) ---------- */
+.f2-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--f2-fill);
+  color: var(--f2-text-sub);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.f2-badge--ok,
+.f2-badge.ok,
+.f2-badge[data-status="ok"] {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.f2-badge--warn,
+.f2-badge.warn,
+.f2-badge[data-status="warn"] {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--f2-warn);
+}
+
+.f2-badge--danger,
+.f2-badge.danger,
+.f2-badge[data-status="danger"] {
+  background: var(--f2-danger-soft);
+  color: var(--f2-danger);
+}
+
+.f2-badge--info,
+.f2-badge.info,
+.f2-badge[data-status="info"] {
+  background: var(--f2-accent-soft);
+  color: var(--f2-accent);
+}
+
+/* ---------- Bagan anggota & mandor ---------- */
+.f2-member {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-l);
+  background: var(--f2-glass);
+  -webkit-backdrop-filter: var(--f2-blur-soft);
+  backdrop-filter: var(--f2-blur-soft);
+  box-shadow: var(--f2-shadow-card);
+  color: var(--f2-text);
+  animation: f2-fade-in 0.32s var(--f2-ease) both;
+}
+
+/* Mandor: cincin aksen + isian lembut, tanpa mengubah struktur. */
+.f2-mandor {
+  border-color: transparent;
+  background: var(--f2-accent-soft);
+  box-shadow: 0 0 0 1.5px var(--f2-accent), var(--f2-shadow-card);
+}
+
+.f2-member .f2-badge,
+.f2-mandor .f2-badge {
+  align-self: flex-start;
+}
+
+/* ---------- Papan tugas (board) ---------- */
+.f2-board {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 14px;
+  scrollbar-width: thin;
+}
+
+.f2-col {
+  flex: 0 0 min(78vw, 300px);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-l);
+  background: var(--f2-fill);
+  color: var(--f2-text);
+}
+
+@media (min-width: 768px) {
+  .f2-col {
+    flex-basis: 280px;
+  }
+}
+
+/* ---------- Keadaan kosong ---------- */
+.f2-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 140px;
+  padding: 28px 20px;
+  border: 1.5px dashed var(--f2-hairline-strong);
+  border-radius: var(--f2-radius-l);
+  color: var(--f2-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* ---------- Toast ---------- */
+.f2-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+  z-index: 1200;
+  max-width: min(92vw, 440px);
+  padding: 13px 20px;
+  border: 1px solid var(--f2-hairline-strong);
+  border-radius: 999px;
+  background: var(--f2-glass-strong);
+  -webkit-backdrop-filter: var(--f2-blur);
+  backdrop-filter: var(--f2-blur);
+  box-shadow: var(--f2-shadow-float);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  /* Elemen toast menetap di DOM; tampil/sembunyi lewat class
+     .f2-toast-tampil (kontrak fase2.ts). */
+  opacity: 0;
+  transform: translate(-50%, 16px) scale(0.96);
+  transition: opacity 0.3s ease, transform 0.38s var(--f2-ease);
+}
+
+.f2-toast.f2-toast-tampil {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+/* ---------- Layar kunci PIN ---------- */
+#sumo-fase2-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--f2-panel-bg);
+  -webkit-backdrop-filter: var(--f2-blur);
+  backdrop-filter: var(--f2-blur);
+  padding:
+    calc(env(safe-area-inset-top, 0px) + 24px)
+    max(20px, env(safe-area-inset-right, 0px))
+    calc(env(safe-area-inset-bottom, 0px) + 24px)
+    max(20px, env(safe-area-inset-left, 0px));
+  text-align: center;
+  animation: f2-fade-in 0.35s var(--f2-ease) both;
+}
+
+/* Kartu di tengah layar kunci, apa pun class pembungkusnya. */
+#sumo-fase2-lock > * {
+  width: 100%;
+  max-width: 360px;
+}
+
+#sumo-fase2-lock .f2-card {
+  border-radius: var(--f2-radius-xl);
+  padding: 28px 24px;
+  box-shadow: var(--f2-shadow-float);
+}
+
+/* Isian PIN: besar, di tengah, jarak antar digit lebar. */
+#sumo-fase2-lock input {
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.45em;
+  text-indent: 0.45em; /* menyeimbangkan letter-spacing di tengah */
+  min-height: 60px;
+  border-radius: var(--f2-radius-m);
+}
+
+#sumo-fase2-lock button {
+  width: 100%;
+  min-height: 52px;
+  border-radius: var(--f2-radius-m);
+  font-size: 16px;
+}
+
+/* ---------- Fokus keyboard ---------- */
+#sumo-fase2-fab:focus-visible,
+#sumo-fase2-panel :focus-visible,
+#sumo-fase2-lock :focus-visible {
+  outline: 2px solid var(--f2-accent);
+  outline-offset: 2px;
+}
+
+/* ============================================================
+   MODE LANCAR — gerbang performa Fase 2.
+   html.f2-mode-lancar: matikan backdrop-filter (biaya GPU
+   terbesar di HP kentang), bayangan berat, dan animasi/
+   transisi non-esensial. Permukaan jadi buram penuh.
+   ============================================================ */
+html.f2-mode-lancar {
+  --f2-glass: var(--f2-solid);
+  --f2-glass-strong: var(--f2-solid);
+  --f2-panel-bg: var(--f2-solid-soft);
+  --f2-shadow-card: none;
+  --f2-shadow-float: 0 2px 8px rgba(15, 23, 42, 0.18);
+}
+
+html.f2-mode-lancar #sumo-fase2-fab,
+html.f2-mode-lancar #sumo-fase2-panel,
+html.f2-mode-lancar #sumo-fase2-lock,
+html.f2-mode-lancar .f2-card,
+html.f2-mode-lancar .f2-item,
+html.f2-mode-lancar .f2-member,
+html.f2-mode-lancar .f2-toast {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.f2-mode-lancar #sumo-fase2-fab,
+html.f2-mode-lancar #sumo-fase2-panel,
+html.f2-mode-lancar #sumo-fase2-lock,
+html.f2-mode-lancar .f2-toast,
+html.f2-mode-lancar #sumo-fase2-panel *,
+html.f2-mode-lancar #sumo-fase2-lock * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Toast tanpa animasi masuk tetap harus di tengah. */
+html.f2-mode-lancar .f2-toast {
+  transform: translateX(-50%);
+}
+
+html.f2-mode-lancar .f2-btn-primary {
+  box-shadow: none;
+}
+
+html.f2-mode-lancar .f2-mandor {
+  box-shadow: 0 0 0 1.5px var(--f2-accent);
+}
+
+/* ---------- Gerak dikurangi (aksesibilitas) ---------- */
+@media (prefers-reduced-motion: reduce) {
+  #sumo-fase2-fab,
+  #sumo-fase2-panel,
+  #sumo-fase2-lock,
+  .f2-toast,
+  #sumo-fase2-panel *,
+  #sumo-fase2-lock * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ============================================================
+   Alias class nyata fase2.ts (nama Indonesia) — dipetakan ke
+   bahasa visual yang sama dengan pola f2- di atas.
+   ============================================================ */
+
+.f2-bagian {
+  margin: 0 auto 28px;
+}
+
+.f2-judul,
+.f2-kepala-judul {
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -0.022em;
+  color: var(--f2-text);
+  margin: 0 0 4px;
+}
+
+.f2-subjudul {
+  font-size: 15px;
+  color: var(--f2-text-sub);
+  margin: 0 0 16px;
+}
+
+.f2-kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 auto 16px;
+}
+
+.f2-judul-bagian {
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.018em;
+  color: var(--f2-text);
+  margin: 0 0 12px;
+}
+
+.f2-judul-kecil {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--f2-text);
+  margin: 18px 0 8px;
+}
+
+.f2-catatan {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--f2-text-sub);
+  margin: 8px 0;
+}
+
+.f2-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--f2-text-sub);
+  margin: 14px 0 6px;
+}
+
+.f2-baris {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.f2-tumbuh {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+.f2-area {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.f2-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+/* Tombol nama Indonesia (.f2-tombol memakai gaya generik button) */
+.f2-tombol-utama,
+#sumo-fase2-panel .f2-tombol-utama,
+#sumo-fase2-lock .f2-tombol-utama {
+  border-color: transparent;
+  background: var(--f2-accent);
+  color: var(--f2-on-accent);
+  box-shadow: 0 6px 18px var(--f2-accent-soft);
+}
+
+.f2-tombol-bahaya,
+#sumo-fase2-panel .f2-tombol-bahaya {
+  border-color: transparent;
+  background: var(--f2-danger-soft);
+  color: var(--f2-danger);
+}
+
+.f2-tombol-kecil,
+#sumo-fase2-panel .f2-tombol-kecil {
+  min-height: 44px; /* target sentuh tetap dijaga */
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+}
+
+/* Daftar & butir */
+.f2-daftar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.f2-butir {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 14px 16px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-m);
+  background: var(--f2-glass);
+  -webkit-backdrop-filter: var(--f2-blur-soft);
+  backdrop-filter: var(--f2-blur-soft);
+  box-shadow: var(--f2-shadow-card);
+  color: var(--f2-text);
+  animation: f2-fade-in 0.3s var(--f2-ease) both;
+}
+
+.f2-butir-judul {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--f2-text);
+}
+
+.f2-butir-isi {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--f2-text-sub);
+  overflow-wrap: anywhere;
+}
+
+.f2-butir-meta {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--f2-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.f2-butir-waktu {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--f2-text-muted);
+}
+
+.f2-lencana {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--f2-fill);
+  color: var(--f2-text-sub);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.f2-kosong {
+  padding: 22px 18px;
+  border: 1.5px dashed var(--f2-hairline-strong);
+  border-radius: var(--f2-radius-l);
+  color: var(--f2-text-muted);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  margin: 8px 0;
+}
+
+/* Monitor ringkasan */
+.f2-monitor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: 12px;
+}
+
+.f2-monitor-kartu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 18px 12px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-l);
+  background: var(--f2-glass);
+  -webkit-backdrop-filter: var(--f2-blur-soft);
+  backdrop-filter: var(--f2-blur-soft);
+  box-shadow: var(--f2-shadow-card);
+  text-align: center;
+}
+
+.f2-monitor-angka {
+  font-size: 30px;
+  line-height: 1.1;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--f2-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.f2-monitor-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--f2-text-sub);
+}
+
+/* Bagan anggota */
+.f2-bagan {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  margin: 12px 0;
+}
+
+.f2-bagan > .f2-anggota {
+  align-self: center;
+  width: min(100%, 340px);
+}
+
+.f2-bagan-garis {
+  align-self: center;
+  width: 2px;
+  height: 26px;
+  border-radius: 2px;
+  background: var(--f2-hairline-strong);
+}
+
+.f2-bagan-bawahan {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+}
+
+.f2-anggota {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-l);
+  background: var(--f2-glass);
+  -webkit-backdrop-filter: var(--f2-blur-soft);
+  backdrop-filter: var(--f2-blur-soft);
+  box-shadow: var(--f2-shadow-card);
+  color: var(--f2-text);
+  animation: f2-fade-in 0.32s var(--f2-ease) both;
+}
+
+.f2-anggota-mandor {
+  border-color: transparent;
+  background: var(--f2-accent-soft);
+  box-shadow: 0 0 0 1.5px var(--f2-accent), var(--f2-shadow-card);
+}
+
+.f2-lencana-mandor {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--f2-accent);
+  color: var(--f2-on-accent);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+}
+
+.f2-anggota-nama {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  color: var(--f2-text);
+  overflow-wrap: anywhere;
+}
+
+.f2-anggota-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--f2-text-sub);
+  overflow-wrap: anywhere;
+}
+
+.f2-anggota-skill {
+  font-size: 12.5px;
+  color: var(--f2-text-muted);
+}
+
+.f2-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.f2-status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.f2-status-siap {
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.f2-status-sibuk {
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--f2-warn);
+}
+
+/* Papan tugas nama Indonesia */
+.f2-papan {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 14px;
+  scrollbar-width: thin;
+}
+
+.f2-kolom {
+  flex: 0 0 min(78vw, 300px);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-l);
+  background: var(--f2-fill);
+  color: var(--f2-text);
+}
+
+@media (min-width: 768px) {
+  .f2-kolom {
+    flex-basis: 280px;
+  }
+}
+
+.f2-kolom-judul {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--f2-text);
+}
+
+.f2-tugas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-m);
+  background: var(--f2-glass-strong);
+  box-shadow: var(--f2-shadow-card);
+  animation: f2-fade-in 0.3s var(--f2-ease) both;
+}
+
+.f2-tugas-judul {
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--f2-text);
+  overflow-wrap: anywhere;
+}
+
+.f2-tugas-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Centang & rincian lipat */
+.f2-cek {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 4px;
+  font-size: 14.5px;
+  color: var(--f2-text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.f2-rincian {
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-m);
+  background: var(--f2-glass);
+  padding: 4px 16px;
+  margin: 0 0 10px;
+}
+
+.f2-rincian-judul {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--f2-text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.f2-rincian-isi {
+  padding: 0 0 14px;
+}
+
+/* Pembantu salin: tidak boleh terlihat/mengganggu layout. */
+.f2-salin-bantu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Mode lancar untuk alias di atas. */
+html.f2-mode-lancar .f2-butir,
+html.f2-mode-lancar .f2-anggota,
+html.f2-mode-lancar .f2-monitor-kartu {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html.f2-mode-lancar .f2-anggota-mandor {
+  box-shadow: 0 0 0 1.5px var(--f2-accent);
+}
+
+html.f2-mode-lancar .f2-tombol-utama {
+  box-shadow: none;
+}
+
+/* ============================================================
+   Kerangka panel & layar kunci (class persis fase2.ts).
+   ============================================================ */
+
+/* Wajib benar-benar menyembunyikan panel. */
+.f2-panel-sembunyi {
+  display: none !important;
+}
+
+.f2-panel-kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 auto 14px;
+}
+
+.f2-panel-kepala .f2-baris {
+  margin: 0;
+}
+
+.f2-panel-judul {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -0.022em;
+  color: var(--f2-text);
+}
+
+.f2-panel-isi {
+  margin: 0 auto;
+  animation: f2-fade-in 0.3s var(--f2-ease) both;
+}
+
+/* Tab bar = segmented control yang sama dengan .f2-tabs. */
+.f2-tab-bar {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 auto 20px;
+  border-radius: 14px;
+  background: var(--f2-fill);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.f2-tab-bar::-webkit-scrollbar {
+  display: none;
+}
+
+#sumo-fase2-panel .f2-tab.f2-tab-aktif {
+  background: var(--f2-solid);
+  color: var(--f2-text);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12), 0 0 0 0.5px var(--f2-hairline);
+}
+
+:root[data-theme="dark"] #sumo-fase2-panel .f2-tab.f2-tab-aktif {
+  background: var(--f2-fill-strong);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 0 0 0.5px var(--f2-hairline-strong);
+}
+
+/* Layar kunci: di atas FAB (940) dan panel (1000). */
+.f2-layar-kunci {
+  z-index: 1100;
+}
+
+.f2-kunci-kartu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+  padding: 28px 24px;
+  border: 1px solid var(--f2-hairline);
+  border-radius: var(--f2-radius-xl);
+  background: var(--f2-glass);
+  -webkit-backdrop-filter: var(--f2-blur-soft);
+  backdrop-filter: var(--f2-blur-soft);
+  box-shadow: var(--f2-shadow-float);
+  text-align: center;
+}
+
+.f2-kunci-kartu .f2-label {
+  margin: 6px 0 0;
+  text-align: left;
+}
+
+.f2-kunci-kartu .f2-catatan {
+  margin: 0;
+}
+
+.f2-kunci-judul {
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--f2-text);
+}
+
+html.f2-mode-lancar .f2-kunci-kartu {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+}

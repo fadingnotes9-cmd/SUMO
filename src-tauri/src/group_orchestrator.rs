@@ -1,3 +1,4 @@
+use crate::providers::ProviderId;
 use crate::storage::AccountKey;
 use serde::Deserialize;
 
@@ -47,6 +48,136 @@ struct DispatchItem {
 
 const MAX_DISPATCHES_PER_ROUND: usize = 6;
 
+/// Alasan anggota pasti gagal dikirim dari HP (mobile), bila ada.
+///
+/// Klasifikasi ini sengaja konservatif — hanya anggota yang di jalur
+/// session_manager memang selalu berakhir error di mobile:
+/// - anggota CLI lokal (`cli`): proses CLI hanya ada di desktop;
+/// - anggota WebView murni (`instinct`, `grok`, situs kustom `custom-*`):
+///   tidak punya Protokol Langsung, dan WebView latar belakang tidak bisa
+///   mengirim di HP.
+/// Anggota API dan anggota berprotokol (Muse/Dot/Hark/Cue/Doubao) tidak
+/// diblokir di sini: mereka bisa jalan di HP bila protokol/login siap, dan
+/// kegagalan kesiapan itu sudah dilaporkan jalur pengiriman apa adanya.
+pub fn mobile_dispatch_block_reason(provider_id: &ProviderId) -> Option<String> {
+  if provider_id.is_cli() {
+    return Some(
+      "anggota CLI lokal tidak bisa berjalan di HP (hanya desktop); gunakan anggota API atau jalankan dari desktop"
+        .to_string(),
+    );
+  }
+  if matches!(provider_id.as_str(), "instinct" | "grok") || provider_id.is_custom() {
+    return Some(
+      "anggota WebView murni tidak bisa mengirim dari latar belakang di HP; gunakan anggota API atau anggota Protokol Langsung (Muse/Dot)"
+        .to_string(),
+    );
+  }
+  None
+}
+
+/// Alasan blokir dispatch untuk platform yang sedang berjalan. Di desktop
+/// tidak ada yang diblokir, jadi mode Mandor/Parallel desktop tidak berubah.
+fn dispatch_block_reason_on_this_platform(key: &AccountKey) -> Option<String> {
+  if cfg!(not(desktop)) {
+    mobile_dispatch_block_reason(&key.provider_id)
+  } else {
+    None
+  }
+}
+
+fn worker_display_label(w: &CommanderWorker) -> String {
+  let tag = w.display_tag.trim().trim_start_matches('@');
+  if !tag.is_empty() {
+    return tag.to_string();
+  }
+  let alias = w.alias.trim();
+  if !alias.is_empty() {
+    alias.to_string()
+  } else {
+    w.provider_short.trim().to_string()
+  }
+}
+
+/// Pisahkan pekerja yang bisa ditugaskan dari yang pasti gagal di platform
+/// ini, beserta catatan lewati berbahasa Indonesia untuk transkrip/prompt.
+fn partition_dispatchable_workers(
+  workers: &[CommanderWorker],
+) -> (Vec<CommanderWorker>, Vec<String>) {
+  let mut usable = Vec::new();
+  let mut skipped_notes = Vec::new();
+  for w in workers {
+    match dispatch_block_reason_on_this_platform(&w.key) {
+      Some(reason) => skipped_notes.push(format!("@{}: {reason}", worker_display_label(w))),
+      None => usable.push(w.clone()),
+    }
+  }
+  (usable, skipped_notes)
+}
+
+/// Saring tugas Mandor ke anggota yang pasti gagal di platform ini: tugas
+/// itu dilewati (tidak dikirim buta) dan alasannya dicatat di ringkasan.
+/// Bila semua tugas terblokir, hasilnya Dispatch kosong — pemanggil berhenti
+/// tanpa mengirim apa pun, bukan menganggapnya jawaban akhir.
+fn filter_blocked_dispatches(summary: String, tasks: Vec<CommanderDispatch>) -> CommanderPlan {
+  let mut kept = Vec::with_capacity(tasks.len());
+  let mut skipped_notes = Vec::new();
+  for task in tasks {
+    match dispatch_block_reason_on_this_platform(&task.target_member) {
+      Some(reason) => {
+        let label = {
+          let tag = task.target_display_tag.trim().trim_start_matches('@');
+          if !tag.is_empty() {
+            tag.to_string()
+          } else {
+            task.target_alias.trim().to_string()
+          }
+        };
+        skipped_notes.push(format!("@{label}: {reason}"));
+      }
+      None => kept.push(task),
+    }
+  }
+  if skipped_notes.is_empty() {
+    return CommanderPlan::Dispatch {
+      summary,
+      tasks: kept,
+    };
+  }
+  let note = format!(
+    "Anggota berikut dilewati karena pasti gagal di perangkat ini:\n{}",
+    skipped_notes
+      .iter()
+      .map(|n| format!("- {n}"))
+      .collect::<Vec<_>>()
+      .join("\n")
+  );
+  let summary = if summary.trim().is_empty() {
+    note
+  } else {
+    format!("{}\n\n{note}", summary.trim())
+  };
+  CommanderPlan::Dispatch {
+    summary,
+    tasks: kept,
+  }
+}
+
+/// Tambahkan catatan anggota yang dilewati ke prompt Mandor, supaya Mandor
+/// tidak menugaskan mereka dan menyebutkannya singkat ke pemilik.
+fn append_skipped_members_note(prompt: String, skipped_notes: &[String]) -> String {
+  if skipped_notes.is_empty() {
+    return prompt;
+  }
+  format!(
+    "{prompt}\n\nAnggota berikut DILEWATI di perangkat ini dan tidak boleh ditugaskan:\n{}\nSebutkan singkat dalam balasanmu bahwa mereka dilewati beserta alasannya.",
+    skipped_notes
+      .iter()
+      .map(|n| format!("- {n}"))
+      .collect::<Vec<_>>()
+      .join("\n")
+  )
+}
+
 pub fn slot_label(index: usize) -> String {
   if index < 26 {
     ((b'A' + index as u8) as char).to_string()
@@ -66,6 +197,18 @@ pub fn build_commander_system_instruction(
   if workers.is_empty() {
     return goal_trim.to_string();
   }
+  // Saring anggota yang pasti gagal di perangkat ini (di HP: CLI lokal dan
+  // WebView murni) sebelum daftar ditawarkan ke Mandor.
+  let (usable_workers, skipped_notes) = partition_dispatchable_workers(workers);
+  if usable_workers.is_empty() {
+    return append_skipped_members_note(
+      format!(
+        "Kamu adalah MANDOR kantor SUMO ini. Semua anggota lain pasti gagal dikirim dari perangkat ini, jadi kerjakan sendiri perintah pemilik berikut dan jawab lengkap dalam Bahasa Indonesia:\n\n{goal_trim}"
+      ),
+      &skipped_notes,
+    );
+  }
+  let workers: &[CommanderWorker] = &usable_workers;
 
   let worker_tag = |w: &CommanderWorker| -> String {
     let tag = w.display_tag.trim().trim_start_matches('@');
@@ -99,9 +242,10 @@ pub fn build_commander_system_instruction(
       .collect::<Vec<_>>()
       .join("\n");
 
-    return format!(
+    let prompt = format!(
       "Kamu adalah MANDOR kantor SUMO ini. Tolong pecah kebutuhan berikut menjadi tugas-tugas yang bisa dikerjakan sejajar, lalu bagikan ke rekan-rekanmu:\n\nKebutuhan pemilik:\n{goal_trim}\n\nRekan yang bisa membantu:\n{roster}\n\nAturan:\n1. Langkah ini cukup memecah dan membagi tugas; jangan kerjakan sendiri seluruh hasil akhirnya.\n2. Hemat kuota: panggil anggota hanya bila memang perlu; tugas kecil cukup kamu jawab sendiri.\n3. Tulis tugas tiap orang dalam format persis berikut, satu baris per orang:\n{example_lines}\n4. Hanya bila pemilik sekadar menyapa (misalnya \"halo\") tanpa kebutuhan nyata, balas singkat saja.\n5. Jawab dalam Bahasa Indonesia."
     );
+    return append_skipped_members_note(prompt, &skipped_notes);
   }
 
   let first_tag = worker_tag(&workers[0]);
@@ -126,9 +270,10 @@ pub fn build_commander_system_instruction(
     .collect::<Vec<_>>()
     .join("\n");
 
-  format!(
+  let prompt = format!(
     "Kamu adalah MANDOR kantor SUMO ini (putaran {round}/{max_rounds}). Pemilik memberi perintah di bawah; tugasmu memecahnya menjadi subtugas sejajar dan menugaskannya ke anggota yang tepat.\n\nPerintah pemilik:\n{goal_trim}\n\nAnggota yang bisa ditugaskan:\n{roster}\n\nAturan:\n1. Fokus memecah dan membagi tugas; jangan kerjakan sendiri seluruh hasil akhir.\n2. Hemat kuota: panggil anggota hanya bila perlu; tugas kecil cukup kamu jawab sendiri tanpa membagi tugas.\n3. Untuk tiap anggota yang ditugaskan, tulis satu baris perintah dengan format persis berikut (pertahankan identitas anggota setelah @ apa adanya, jangan diganti huruf A/B):\n{example_lines}\n4. Hanya bila pemilik sekadar menyapa (misalnya \"halo\") tanpa tugas nyata, balas singkat saja.\n5. Jawab dalam Bahasa Indonesia."
-  )
+  );
+  append_skipped_members_note(prompt, &skipped_notes)
 }
 
 pub fn build_worker_task_instruction(
@@ -488,7 +633,7 @@ pub fn parse_commander_plan(
           .filter(|s| !s.is_empty())
           .unwrap_or(lead_text)
           .to_string();
-        return CommanderPlan::Dispatch { summary, tasks };
+        return filter_blocked_dispatches(summary, tasks);
       }
     }
   }
@@ -549,10 +694,7 @@ pub fn parse_commander_plan(
   tasks.retain(|t| !t.instruction.trim().is_empty());
 
   if !tasks.is_empty() {
-    return CommanderPlan::Dispatch {
-      summary: summary_lines.join("\n"),
-      tasks,
-    };
+    return filter_blocked_dispatches(summary_lines.join("\n"), tasks);
   }
 
   CommanderPlan::FinalAnswer(trimmed.to_string())
@@ -933,5 +1075,30 @@ mod tests {
     assert!(txt.contains("TERPASANG atau GAGAL"));
     assert!(txt.contains("tidak membawa kredensial"));
     assert!(txt.contains("terlampir"));
+  }
+
+  #[test]
+  fn anggota_pasti_gagal_di_hp_terklasifikasi() {
+    // CLI lokal dan WebView murni pasti gagal di HP.
+    assert!(mobile_dispatch_block_reason(&ProviderId::cli())
+      .is_some_and(|r| r.contains("CLI lokal")));
+    for raw in ["instinct", "grok", "custom-gemini1"] {
+      let pid = ProviderId::parse(raw).expect("provider valid");
+      assert!(
+        mobile_dispatch_block_reason(&pid).is_some_and(|r| r.contains("WebView murni")),
+        "{raw} harus terblokir di HP"
+      );
+    }
+    // API dan anggota berprotokol tidak diblokir klasifikasi ini.
+    for pid in [
+      ProviderId::api(),
+      ProviderId::muse(),
+      ProviderId::dot(),
+      ProviderId::hark(),
+      ProviderId::cue(),
+      ProviderId::xiaodou(),
+    ] {
+      assert!(mobile_dispatch_block_reason(&pid).is_none());
+    }
   }
 }

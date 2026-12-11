@@ -10,6 +10,10 @@ import { join, resolve } from "node:path";
 // kosong, fetch GAGAL TERTUTUP (fail-closed) dan mencetak hash aktual
 // arsip yang diunduh agar maintainer bisa memverifikasinya terhadap digest
 // GitHub API sebelum meminnya — jangan memin hash tanpa verifikasi itu.
+// Catatan Fase 2 (11 Des 2026): hash masih kosong karena digest aset belum
+// berhasil diverifikasi — GitHub API tanpa autentikasi menjawab 403
+// (rate limit) dan upstream tidak menerbitkan berkas checksum. Fetch tetap
+// fail-closed sampai maintainer memin digest resmi ketiga target desktop.
 const SING_BOX_VERSION = "1.11.4";
 const EXPECTED_ARCHIVE_SHA256 = {
   "aarch64-apple-darwin": "",

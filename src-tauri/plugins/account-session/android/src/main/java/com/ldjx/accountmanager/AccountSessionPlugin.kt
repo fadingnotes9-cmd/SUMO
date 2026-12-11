@@ -42,9 +42,18 @@ import kotlin.concurrent.thread
 internal object AccountSessionLanguage {
     private const val PREFS_NAME = "maam_ui_prefs"
     private const val PREF_ENGLISH_KEY = "ui_english"
+    private const val PREF_LANGUAGE_KEY = "ui_language"
 
     @Volatile
     var english = Locale.getDefault().language != "zh"
+
+    // Bahasa bawaan SUMO adalah Indonesia ("id"); "en" dan "zh-CN" tetap pilihan.
+    @Volatile
+    var language: String = when (Locale.getDefault().language) {
+        "zh" -> "zh-CN"
+        "en" -> "en"
+        else -> "id"
+    }
 
     fun init(context: Context) {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -53,31 +62,71 @@ internal object AccountSessionLanguage {
         } else {
             Locale.getDefault().language != "zh"
         }
+        language = prefs.getString(PREF_LANGUAGE_KEY, null)
+            ?: if (prefs.contains(PREF_ENGLISH_KEY)) {
+                if (english) "en" else "id"
+            } else {
+                language
+            }
     }
 
     fun setEnglish(context: Context, value: Boolean) {
-        english = value
+        setLanguage(context, if (value) "en" else "id")
+    }
+
+    fun setLanguage(context: Context, value: String) {
+        language = value
+        english = value == "en"
         context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(PREF_ENGLISH_KEY, value)
+            .putBoolean(PREF_ENGLISH_KEY, english)
+            .putString(PREF_LANGUAGE_KEY, value)
             .apply()
     }
 
-    fun text(chinese: String, english: String): String = if (this.english) english else chinese
+    // String native yang paling terlihat; sisanya jatuh ke Inggris, bukan Mandarin,
+    // saat bahasa aplikasi Indonesia.
+    private val indonesian = mapOf(
+        "← 账号" to "← Akun",
+        "刷新" to "Segarkan",
+        "取消" to "Batal",
+        "打开" to "Buka",
+        "扫码同步" to "Pindai untuk sinkron",
+        "会话已切换" to "Sesi dialihkan",
+        "关闭认证" to "Tutup autentikasi",
+        "再按一次返回退出应用" to "Tekan kembali sekali lagi untuk keluar",
+        "下载失败" to "Unduhan gagal",
+        "下载目录" to "Folder unduhan",
+        "保存数据失败" to "Gagal menyimpan data",
+        "保存文件失败" to "Gagal menyimpan file",
+        "正在核验会话…" to "Memverifikasi sesi…",
+        "已保存到「下载」：" to "Tersimpan di Unduhan: ",
+        "已保存（应用下载目录）：" to "Tersimpan (folder unduhan aplikasi): ",
+        "该账号暂无可复制的 Cookie，请先登录" to "Belum ada cookie untuk disalin. Masuk dulu.",
+        "已提交账号的 Profile 不存在" to "Profil akun tidak ditemukan",
+    )
+
+    fun text(chinese: String, english: String): String = when (language) {
+        "zh-CN" -> chinese
+        "id" -> indonesian[chinese] ?: english
+        else -> english
+    }
 
     fun localizeTitle(raw: String): String {
-        if (!this.english) return raw
+        if (language == "zh-CN") return raw
+        val signedIn = if (language == "id") "Akun masuk" else "Signed-in account"
         return raw
             .replace("小豆 · 豆包", "Xiaodou · Doubao")
             .replace("小豆", "Xiaodou")
-            .replace("已登录账号", "Signed-in account")
+            .replace("已登录账号", signedIn)
     }
 }
 
 @InvokeArg
 class UiLanguageArgs {
     var english: Boolean = false
+    var language: String? = null
 }
 
 @InvokeArg
@@ -240,7 +289,8 @@ class AccountSessionPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun setUiLanguage(invoke: Invoke) {
-        AccountSessionLanguage.setEnglish(activity, invoke.parseArgs(UiLanguageArgs::class.java).english)
+        val args = invoke.parseArgs(UiLanguageArgs::class.java)
+        AccountSessionLanguage.setLanguage(activity, args.language ?: if (args.english) "en" else "id")
         invoke.resolve(JSObject())
     }
 

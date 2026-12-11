@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <!-- SUMO Fase 2: skema warna + warna bilah sistem mengikuti tema,
+         latar awal mencegah kilat putih sebelum CSS/JS termuat. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f7f9fc" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f141f" />
+    <style>
+      html { background: #f7f9fc; }
+      @media (prefers-color-scheme: dark) { html { background: #0f141f; } }
+    </style>
     <link rel="icon" type="image/svg+xml" href="/logos/app-logo.svg" />
     <title>SUMO</title>
   </head>

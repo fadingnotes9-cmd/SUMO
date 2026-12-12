@@ -11964,6 +11964,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
           }
           `
             : `
+        <div class="group-control-scroll">
         <div class="group-workflow-bar">
           <div class="workflow-mode-group">
             <span class="workflow-label">${tHtml("模式")}</span>
@@ -12037,6 +12038,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
               `;
             })
             .join("")}
+        </div>
         </div>
         <div id="group-target-hint" class="group-composer-hint">${escapeHtml(targetHint)}</div>
         `

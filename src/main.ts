@@ -13,6 +13,7 @@ import {
   kunciAvatarEksternal,
   labelStatusSlot,
 } from "./avatar";
+import { bukaMonitorToken, type DataMonitorToken } from "./monitor";
 
 function localizeProviderName(prov: Pick<ProviderInfo, "name"> | null | undefined): string {
   const raw = prov?.name ?? "";
@@ -2839,13 +2840,57 @@ function renderSidebarQuotaStrip(acc: AccountRecord, summary: SidebarQuotaSummar
     ? `<span class="wx-quota-reset">${escapeHtml(summary.resetText)}</span>`
     : "";
   return `
-    <div class="wx-quota-strip ${summary.tone}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}">
+    <div class="wx-quota-strip ${summary.tone}" data-quota-hover-provider="${escapeHtml(acc.providerId)}" data-quota-hover-uuid="${escapeHtml(acc.uuid)}" data-monitor-token data-monitor-provider="${escapeHtml(acc.providerId)}" data-monitor-uuid="${escapeHtml(acc.uuid)}" role="button" aria-label="Monitor token ${escapeHtml(localizeAccountAlias(acc.alias))}" title="Monitor token">
       ${barHtml}
       <span class="wx-quota-text wx-quota-text-wide">${escapeHtml(summary.wideText)}</span>
       <span class="wx-quota-text wx-quota-text-narrow">${escapeHtml(summary.narrowText)}</span>
       ${resetHtml}
     </div>
   `;
+}
+
+/* SUMO 0.5 tahap 2 — data monitor token dari snapshot lokal. */
+function bangunDataMonitorToken(
+  state: ManagerSnapshot,
+  acc: AccountRecord
+): DataMonitorToken {
+  const prov = state.providers.find((p) => p.id === acc.providerId);
+  const presence = resolveAccountPresence(state, acc);
+  const kunci = kunciAvatarAkun(acc.providerId, acc.uuid);
+  const aktif = isSameKey(state.activeAccount, acc);
+  const d = acc.quotaDetail;
+  const sidik = JSON.stringify([
+    acc.quotaText,
+    acc.quotaPercent,
+    d?.planLabel,
+    d?.planValue,
+    d?.planSubtext,
+    d?.planUsedPercent,
+    d?.extraLabel,
+    d?.extraValue,
+    d?.extraSubtext,
+    d?.extraUsedPercent,
+  ]);
+  return {
+    kunci,
+    nama: localizeAccountAlias(acc.alias),
+    penyedia: prov ? localizeProviderShortName(prov) : acc.providerId,
+    avatarHtml: htmlAvatar(kunci, acc.alias, "wx-avatar-isi", resolveAccountAvatarUrl(acc)),
+    aksenGaya: gayaKartuAksen(kunci),
+    statusSlot: labelStatusSlot(kunci, aktif),
+    statusKuota: presence.label,
+    rencanaLabel: d ? tBackend(d.planLabel) : null,
+    rencanaNilai: d ? tBackend(d.planValue) : null,
+    rencanaSub: d?.planSubtext ? tBackend(d.planSubtext) : null,
+    rencanaTerpakaiPersen: d?.planUsedPercent ?? null,
+    ekstraLabel: d?.extraLabel ? tBackend(d.extraLabel) : null,
+    ekstraNilai: d?.extraValue ? tBackend(d.extraValue) : null,
+    ekstraSub: d?.extraSubtext ? tBackend(d.extraSubtext) : null,
+    ekstraTerpakaiPersen: d?.extraUsedPercent ?? null,
+    teksKuota: acc.quotaText ? tBackend(acc.quotaText) : null,
+    persenSisa: acc.quotaPercent,
+    sidik,
+  };
 }
 
 let activeQuotaHoverKey = "";
@@ -8808,7 +8853,7 @@ function renderAccountRowHtml(
           ${isMobile && canReorder ? `<button class="mob-drag-handle" data-mob-drag-provider="${escapeHtml(acc.providerId)}" data-mob-drag-uuid="${escapeHtml(acc.uuid)}" title="${tHtml("长按拖动排序")}" aria-label="${tHtml("长按拖动排序")}" type="button">${ICON_GRIP_SIX}</button>` : ""}
         </div>
       </div>
-      ${!isLoggedOut && !hasPageError && acc.quotaDetail ? renderQuotaDetailPanel(acc.quotaDetail, alertStatus, extraDepleted) : ""}
+      ${!isLoggedOut && !hasPageError && acc.quotaDetail ? `<div data-monitor-token data-monitor-provider="${escapeHtml(acc.providerId)}" data-monitor-uuid="${escapeHtml(acc.uuid)}" role="button" aria-label="Monitor token ${escapeHtml(localizeAccountAlias(acc.alias))}" title="Monitor token">${renderQuotaDetailPanel(acc.quotaDetail, alertStatus, extraDepleted)}</div>` : ""}
       ${hasDetail && cookieInfo ? `<div class="cookie-expiry-line ${cookieInfo.tone}" title="${escapeHtml(cookieInfo.tooltip)}"><span class="cookie-expiry-dot"></span><span>${escapeHtml(cookieInfo.shortText)}</span></div>` : ""}
     </div>
   `;
@@ -17592,6 +17637,27 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
       ev.stopPropagation();
       const kunci = el.dataset.avatarEdit;
       if (kunci) bukaLembarAvatar(kunci, el.dataset.avatarNama || "Anggota");
+    });
+  });
+
+  document.querySelectorAll<HTMLElement>("[data-monitor-token]").forEach((el) => {
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const pid = el.dataset.monitorProvider as ProviderId | undefined;
+      const uuid = el.dataset.monitorUuid;
+      if (!pid || !uuid || !snapshot) return;
+      const acc = snapshot.accounts.find((a) => a.providerId === pid && a.uuid === uuid);
+      if (!acc) return;
+      bukaMonitorToken(bangunDataMonitorToken(snapshot, acc), {
+        segarkan: async () => {
+          snapshot = await invoke<ManagerSnapshot>("trigger_quota_sync");
+          const segar = snapshot.accounts.find(
+            (a) => a.providerId === pid && a.uuid === uuid
+          );
+          return segar ? bangunDataMonitorToken(snapshot, segar) : null;
+        },
+        bukaChat: () => void openAccountSession(pid, uuid),
+      });
     });
   });
 

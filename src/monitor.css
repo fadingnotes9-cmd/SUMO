@@ -1,0 +1,222 @@
+/* SUMO 0.5 tahap 2 — lembar Monitor Token.
+   Panel pekat penuh di semua tema/mode (pelajaran 0.4.3). */
+
+.wx-quota-strip[data-monitor-token],
+.account-row [data-monitor-token] {
+  cursor: pointer;
+}
+
+.sumo-monitor-latar {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  background: rgba(2, 6, 17, 0.62);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sumo-monitor-kartu {
+  width: min(520px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: #f7f9fc;
+  color: #0f172a;
+  border-radius: 22px 22px 0 0;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 40px rgba(2, 6, 17, 0.35);
+}
+:root[data-theme="dark"] .sumo-monitor-kartu {
+  background: #0f141f;
+  color: #e8eef7;
+}
+@media (min-width: 720px) {
+  .sumo-monitor-latar {
+    align-items: center;
+  }
+  .sumo-monitor-kartu {
+    border-radius: 22px;
+  }
+}
+.sumo-monitor-kepala {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.sumo-monitor-avatar {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  font-weight: 750;
+}
+.sumo-monitor-avatar .sumo-avatar,
+.sumo-monitor-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.sumo-monitor-identitas {
+  flex: 1;
+  min-width: 0;
+}
+.sumo-monitor-judul {
+  font-size: 18px;
+  font-weight: 750;
+}
+.sumo-monitor-subjudul {
+  font-size: 13px;
+  opacity: 0.72;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.sumo-monitor-lencana-baris {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sumo-monitor-lencana {
+  font-size: 11.5px;
+  font-weight: 650;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(22, 163, 74, 0.16);
+  color: #15803d;
+}
+:root[data-theme="dark"] .sumo-monitor-lencana {
+  color: #4ade80;
+}
+.sumo-monitor-lencana.redup {
+  background: rgba(100, 116, 139, 0.16);
+  color: #64748b;
+}
+.sumo-monitor-tutup {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.16);
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sumo-monitor-bagian {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(100, 116, 139, 0.1);
+}
+.sumo-monitor-bagian-kepala {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.sumo-monitor-bagian-judul {
+  font-size: 14px;
+  font-weight: 750;
+}
+.sumo-monitor-persen {
+  font-size: 13px;
+  font-weight: 650;
+  color: #15803d;
+}
+:root[data-theme="dark"] .sumo-monitor-persen {
+  color: #4ade80;
+}
+.sumo-monitor-persen.rendah {
+  color: #d97706;
+}
+.sumo-monitor-persen.habis {
+  color: #dc2626;
+}
+.sumo-monitor-rel {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.25);
+  overflow: hidden;
+  margin-top: 10px;
+}
+.sumo-monitor-isi {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #16a34a;
+}
+.sumo-monitor-isi.rendah {
+  background: #d97706;
+}
+.sumo-monitor-isi.habis {
+  background: #dc2626;
+}
+.sumo-monitor-nilai {
+  font-size: 15px;
+  font-weight: 650;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.sumo-monitor-sub {
+  font-size: 13px;
+  opacity: 0.75;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.sumo-monitor-kosong {
+  font-size: 14px;
+  line-height: 1.55;
+  opacity: 0.8;
+  margin: 18px 0 0;
+}
+.sumo-monitor-cap {
+  font-size: 12.5px;
+  opacity: 0.72;
+  margin: 16px 0 0;
+}
+.sumo-monitor-pesan {
+  min-height: 20px;
+  font-size: 13px;
+  margin: 6px 0 0;
+}
+.sumo-monitor-aksi {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.sumo-monitor-tombol {
+  flex: 1;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(100, 116, 139, 0.4);
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sumo-monitor-tombol:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sumo-monitor-utama {
+  background: #0064e0;
+  border-color: #0064e0;
+  color: #fff;
+}
+html.f2-mode-lancar .sumo-monitor-kartu {
+  background: #f7f9fc;
+  backdrop-filter: none;
+}
+html.f2-mode-lancar:root[data-theme="dark"] .sumo-monitor-kartu,
+:root[data-theme="dark"] html.f2-mode-lancar .sumo-monitor-kartu {
+  background: #0f141f;
+}

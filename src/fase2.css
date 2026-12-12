@@ -1492,9 +1492,11 @@ html.f2-mode-lancar .f2-kunci-kartu {
   #sumo-fase2-fab,
   .f2-fab {
     right: max(12px, env(safe-area-inset-right, 0px));
-    /* Di atas composer grup (mode + chip + input) dan navigasi bawah,
-       supaya tidak menimpa chip Mandor/mode/anggota maupun tombol Kirim. */
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 252px);
+    /* 0.5.1: posisi dasar di atas navigasi bawah saja. Terangkat ke
+       atas composer HANYA saat composer grup ada di layar — sebelumnya
+       selalu 252px sehingga menimpa baris Agen API/CLI di tab Kontak
+       (screenshot Bagus 12 Des 13:02). */
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
     min-width: 0;
     min-height: 48px;
     padding: 0 18px;
@@ -1616,10 +1618,24 @@ html.f2-mode-lancar .f2-kunci-kartu {
    tombol Tutup selalu terlihat dan tidak tertimpa isi. */
 #sumo-fase2-panel .f2-panel-kepala {
   position: sticky;
-  top: calc(env(safe-area-inset-top, 0px) * -1 - 20px);
+  /* 0.5.1: jangan naik ke status bar saat panel digulir (screenshot
+     Bagus 12 Des 13:02, judul bertumpukan jam). Kepala menempel di
+     bawah safe-area; latar pekat diperpanjang ke atas lewat ::before
+     supaya isi tidak bocor di celah status bar. */
+  top: env(safe-area-inset-top, 0px);
   z-index: 5;
   background: var(--f2-panel-bg);
   padding: 8px 0 10px;
+}
+#sumo-fase2-panel .f2-panel-kepala::before {
+  content: "";
+  position: absolute;
+  left: -16px;
+  right: -16px;
+  bottom: 100%;
+  height: calc(env(safe-area-inset-top, 0px) + 24px);
+  background: var(--f2-panel-bg);
+  pointer-events: none;
 }
 
 
@@ -1783,5 +1799,17 @@ html.f2-mode-lancar .f2-kunci-kartu {
 
   .mobile-shell .group-messages {
     padding-bottom: 72px;
+  }
+}
+
+@media (max-width: 767px) {
+  body:has(.mobile-shell .group-composer) #sumo-fase2-fab,
+  body:has(.mobile-shell .group-composer) .f2-fab {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 168px);
+  }
+  /* Baris terakhir daftar bisa digulir bebas dari FAB. */
+  .mobile-shell .wx-chat-list,
+  .mobile-shell .wx-contact-list {
+    padding-bottom: 88px;
   }
 }

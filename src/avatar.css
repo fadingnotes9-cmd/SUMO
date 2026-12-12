@@ -1,0 +1,252 @@
+/* SUMO 0.5 — avatar anggota tiga lapis + lembar Ganti Avatar & Warna.
+   Panel pekat penuh di semua tema/mode (pelajaran 0.4.3: jangan
+   bergantung blur; mode lancar mematikan blur). */
+
+.sumo-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex: none;
+}
+.sumo-avatar-foto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  border-radius: inherit;
+}
+.sumo-avatar-preset svg {
+  width: 62%;
+  height: 62%;
+  display: block;
+}
+.group-target-chip .sumo-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  font-size: 10px;
+  margin-right: 5px;
+  vertical-align: -4px;
+}
+.f2-anggota .sumo-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 auto 6px;
+}
+.f2-butir .sumo-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-right: 7px;
+  vertical-align: -7px;
+}
+.slot-status-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.14);
+  color: #64748b;
+  white-space: nowrap;
+}
+.slot-status-label.aktif {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+.avatar-wrap[data-avatar-edit] {
+  cursor: pointer;
+}
+
+/* Lembar Ganti Avatar & Warna */
+.sumo-avatar-latar {
+  position: fixed;
+  inset: 0;
+  z-index: 4000;
+  background: rgba(2, 6, 17, 0.62);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sumo-avatar-kartu {
+  width: min(520px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: #f7f9fc;
+  color: #0f172a;
+  border-radius: 22px 22px 0 0;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -12px 40px rgba(2, 6, 17, 0.35);
+}
+:root[data-theme="dark"] .sumo-avatar-kartu {
+  background: #0f141f;
+  color: #e8eef7;
+}
+@media (min-width: 720px) {
+  .sumo-avatar-latar {
+    align-items: center;
+  }
+  .sumo-avatar-kartu {
+    border-radius: 22px;
+  }
+}
+.sumo-avatar-kepala {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sumo-avatar-judul {
+  font-size: 18px;
+  font-weight: 750;
+}
+.sumo-avatar-sub {
+  font-size: 13px;
+  opacity: 0.72;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.sumo-avatar-tutup {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.16);
+  color: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sumo-avatar-pratinjau-baris {
+  display: flex;
+  justify-content: center;
+  padding: 16px 0 6px;
+}
+.sumo-avatar-pratinjau {
+  width: 84px;
+  height: 84px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  font-size: 34px;
+  font-weight: 750;
+  background: rgba(100, 116, 139, 0.16);
+  color: #475569;
+}
+.sumo-avatar-pratinjau svg {
+  width: 52%;
+  height: 52%;
+}
+.sumo-avatar-pratinjau img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.sumo-avatar-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 16px 0 8px;
+}
+.sumo-avatar-berkas {
+  width: 100%;
+  min-height: 44px;
+  font-size: 14px;
+}
+.sumo-avatar-catatan {
+  font-size: 12.5px;
+  line-height: 1.5;
+  opacity: 0.75;
+  margin: 8px 0 0;
+}
+.sumo-avatar-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.sumo-avatar-pilihan,
+.sumo-avatar-aksen {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  border: 2px solid rgba(100, 116, 139, 0.35);
+  background: rgba(100, 116, 139, 0.1);
+  color: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.sumo-avatar-pilihan svg {
+  width: 26px;
+  height: 26px;
+}
+.sumo-avatar-pilihan.terpilih,
+.sumo-avatar-aksen.terpilih {
+  border-color: #0064e0;
+  box-shadow: 0 0 0 2px rgba(0, 100, 224, 0.35);
+}
+.sumo-avatar-aksen-titik {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: block;
+}
+.sumo-avatar-pesan {
+  min-height: 20px;
+  font-size: 13px;
+  color: #dc2626;
+  margin: 12px 0 0;
+}
+.sumo-avatar-aksi {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.sumo-avatar-tombol {
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(100, 116, 139, 0.4);
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.sumo-avatar-aksi .sumo-avatar-tombol {
+  flex: 1;
+}
+.sumo-avatar-utama {
+  background: #0064e0;
+  border-color: #0064e0;
+  color: #fff;
+}
+html.f2-mode-lancar .sumo-avatar-kartu {
+  background: #f7f9fc;
+  backdrop-filter: none;
+}
+html.f2-mode-lancar:root[data-theme="dark"] .sumo-avatar-kartu,
+:root[data-theme="dark"] html.f2-mode-lancar .sumo-avatar-kartu {
+  background: #0f141f;
+}
+.wx-avatar-isi {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.wx-gg-cell.sumo-avatar {
+  width: 100%;
+  height: 100%;
+}

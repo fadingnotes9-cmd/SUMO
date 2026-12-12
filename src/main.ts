@@ -2,6 +2,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { escapeHtml, getLanguage, setLanguage, t, tBackend, tHtml } from "./i18n";
+import {
+  ambilPengaturanAvatar,
+  bukaLembarAvatar,
+  catatSlotAktif,
+  gayaKartuAksen,
+  htmlAvatar,
+  initAvatar,
+  kunciAvatarAkun,
+  kunciAvatarEksternal,
+  labelStatusSlot,
+} from "./avatar";
 
 function localizeProviderName(prov: Pick<ProviderInfo, "name"> | null | undefined): string {
   const raw = prov?.name ?? "";
@@ -2959,6 +2970,11 @@ function renderGroupAvatarGrid(
   const cells = members
     .map((m) => {
       const meta = resolveMemberMeta(state, m);
+      const kunciSel = kunciAvatarAkun(m.providerId, m.uuid);
+      const aturSel = ambilPengaturanAvatar(kunciSel);
+      if (aturSel.avatarRef || aturSel.avatarPresetId || aturSel.accentId) {
+        return htmlAvatar(kunciSel, meta.alias || "A", "wx-gg-cell");
+      }
       const avUrl = resolveAccountAvatarUrl(meta.acc);
       if (avUrl) {
         return `<span class="wx-gg-cell"><img src="${escapeHtml(avUrl)}" alt="" /></span>`;
@@ -3466,8 +3482,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
         <div class="wx-chat-row ${active ? "active" : ""} ${switching ? "switching" : ""} ${pinned ? "pinned" : ""} ${presence.state === "limited" ? "is-limited" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}">
           <div class="wx-chat-avatar ${isAlertSub ? "warn" : ""}">
             ${(() => {
-              const av = resolveAccountAvatarUrl(acc);
-              return av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`;
+              return htmlAvatar(kunciAvatarAkun(acc.providerId, acc.uuid), acc.alias, "wx-avatar-isi", resolveAccountAvatarUrl(acc));
             })()}
             <span class="wx-micro-badge">${renderProviderLogo(prov, "wx-micro-logo")}</span>
             ${unread > 0 ? renderUnreadBadgeHtml(unread) : renderPresencePip(presence)}
@@ -3700,8 +3715,7 @@ function renderDesktopContactsTab(
                               <div class="wx-contact-row account-row ${active ? "active" : ""} ${switching ? "switching" : ""} ${presence.state === "limited" ? "is-limited" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" ${canReorderAccs ? `draggable="true"` : ""}>
                                 <div class="wx-contact-avatar ${isAlertSub ? "warn" : ""}">
                                   ${(() => {
-                                    const av = resolveAccountAvatarUrl(acc);
-                                    return av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`;
+                                    return htmlAvatar(kunciAvatarAkun(acc.providerId, acc.uuid), acc.alias, "wx-avatar-isi", resolveAccountAvatarUrl(acc));
                                   })()}
                                   ${renderPresencePip(presence)}
                                 </div>
@@ -4109,15 +4123,13 @@ function renderDesktopDetailDrawer(
                 const memberAttr = isExternalProviderId(m.providerId)
                   ? `data-desktop-ext-id="${escapeHtml(m.uuid)}"`
                   : `data-provider-id="${escapeHtml(m.providerId)}" data-switch-uuid="${escapeHtml(m.uuid)}"`;
-                const ch = Array.from((meta.alias || "A").trim())[0] || "A";
                 const accRec = !isExternalProviderId(m.providerId) ? findAccountRecord(state, m) : undefined;
                 const mPresence = accRec ? resolveAccountPresence(state, accRec) : null;
                 return `
                   <button class="wx-drawer-grid-item" ${memberAttr} title="${escapeHtml(`${meta.alias} (${meta.providerShort})${role ? ` · ${role}` : ""}`)}" type="button">
                     <span class="wx-drawer-grid-avatar">
                       ${(() => {
-                        const av = resolveAccountAvatarUrl(accRec);
-                        return av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" />` : `<span>${escapeHtml(ch.toUpperCase())}</span>`;
+                        return htmlAvatar(kunciAvatarAkun(m.providerId, m.uuid), meta.alias, "wx-avatar-isi", resolveAccountAvatarUrl(accRec));
                       })()}
                       ${mPresence ? renderPresencePip(mPresence) : ""}
                     </span>
@@ -4728,24 +4740,37 @@ function resolveAccountAvatarUrl(
 }
 
 function renderMemberAvatarNode(
-  _state: ManagerSnapshot,
+  state: ManagerSnapshot,
   acc: AccountRecord | undefined,
   fallbackName: string,
   extraClass = "",
   externalKind?: ExternalAgentKind
 ): string {
   if (externalKind) {
+    const ext = (state.externalAgents ?? []).find(
+      (e) => e.kind === externalKind && e.name === fallbackName
+    );
+    if (ext) {
+      const kunci = kunciAvatarEksternal(ext.kind, ext.id);
+      const atur = ambilPengaturanAvatar(kunci);
+      if (atur.avatarRef || atur.avatarPresetId || atur.accentId) {
+        return htmlAvatar(kunci, ext.name, `avatar ${extraClass}`.trim());
+      }
+    }
     const extCls = externalKind === "openai_api" ? "ext-api" : "ext-cli";
     const badge = externalKind === "openai_api" ? "API" : "CLI";
     return `<div class="avatar ${extCls} ${escapeHtml(extraClass)}">${badge}</div>`;
   }
-  const avUrl = resolveAccountAvatarUrl(acc);
-  if (avUrl) {
-    return `<div class="avatar has-photo ${escapeHtml(extraClass)}"><img src="${escapeHtml(avUrl)}" class="avatar-photo" alt="" draggable="false" /></div>`;
+  if (acc) {
+    return htmlAvatar(
+      kunciAvatarAkun(acc.providerId, acc.uuid),
+      acc.alias || fallbackName,
+      `avatar ${acc.providerId} ${extraClass}`.trim(),
+      resolveAccountAvatarUrl(acc)
+    );
   }
-  const cls = acc ? acc.providerId : "custom";
-  const initial = Array.from((acc?.alias || fallbackName).trim())[0]?.toUpperCase() || "#";
-  return `<div class="avatar ${cls} ${escapeHtml(extraClass)}">${escapeHtml(initial)}</div>`;
+  const initial = Array.from(fallbackName.trim())[0]?.toUpperCase() || "#";
+  return `<div class="avatar custom ${escapeHtml(extraClass)}">${escapeHtml(initial)}</div>`;
 }
 
 function effectiveSwitchingKey(state: ManagerSnapshot): AccountKey | null {
@@ -8717,15 +8742,19 @@ function renderAccountRowHtml(
     .filter(Boolean)
     .join(" ");
 
-  const avatarClass = [
-    "avatar",
-    acc.autoAlias ? "pending-identity" : acc.providerId,
-  ].join(" ");
-
-  const resolvedAvatarUrl = resolveAccountAvatarUrl(acc);
-  const avatarNodeHtml = resolvedAvatarUrl
-    ? `<div class="avatar has-photo"><img src="${escapeHtml(resolvedAvatarUrl)}" class="avatar-photo" alt="" draggable="false" /></div>`
-    : `<div class="${avatarClass}">${escapeHtml(avatarText)}</div>`;
+  const kunciAvatar = kunciAvatarAkun(acc.providerId, acc.uuid);
+  if (active) catatSlotAktif(kunciAvatar);
+  const avatarNodeHtml = htmlAvatar(
+    kunciAvatar,
+    acc.autoAlias ? avatarText : acc.alias,
+    `avatar ${acc.autoAlias ? "pending-identity" : acc.providerId}`,
+    resolveAccountAvatarUrl(acc)
+  );
+  const labelSlot = labelStatusSlot(kunciAvatar, active);
+  const statusSlotHtml = labelSlot
+    ? `<span class="slot-status-label${active ? " aktif" : ""}">${escapeHtml(labelSlot)}</span>`
+    : "";
+  const gayaAksenKartu = gayaKartuAksen(kunciAvatar);
 
   const showManualAliasHint =
     !isLoggedOut &&
@@ -8735,9 +8764,9 @@ function renderAccountRowHtml(
     acc.alias === "已登录账号";
 
   return `
-    <div class="${rowClass}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" ${!isMobile && canReorder ? `draggable="true"` : ""}>
+    <div class="${rowClass}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}" ${gayaAksenKartu ? `style="${gayaAksenKartu}"` : ""} ${!isMobile && canReorder ? `draggable="true"` : ""}>
       <div class="account-header">
-        <div class="avatar-wrap">
+        <div class="avatar-wrap" data-avatar-edit="${escapeHtml(kunciAvatar)}" data-avatar-nama="${escapeHtml(localizeAccountAlias(acc.alias))}" title="Ganti Avatar &amp; Warna" role="button" aria-label="Ganti Avatar dan Warna ${escapeHtml(localizeAccountAlias(acc.alias))}">
           ${avatarNodeHtml}
           ${switching ? `<span class="avatar-spinner"></span>` : ""}
           ${active ? `<span class="status-dot ${isLoggedOut ? "offline" : hasPageError ? "error" : ""}"></span>` : ""}
@@ -8749,6 +8778,7 @@ function renderAccountRowHtml(
             ${(acc.providerId === "hark" || acc.providerId === "muse" || acc.providerId === "dot") && acc.lightweightChat ? `<span class="proxy-badge lightweight-pill" title="${tHtml("已开启原生轻量单聊")}">${tHtml("轻量")}</span>` : ""}
             ${shortcutHint}
             ${timezoneBadgeHtml}
+            ${statusSlotHtml}
             ${alertBadgeHtml}
           </div>
           ${showManualAliasHint ? `<div class="alias-manual-hint"><span>${tHtml("未获取到邮箱")}</span><button class="inline-rename-link" data-provider-id="${escapeHtml(acc.providerId)}" data-rename-uuid="${escapeHtml(acc.uuid)}" type="button">${tHtml("手动改名")}</button></div>` : ""}
@@ -8957,8 +8987,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
         <div class="wx-chat-row wx-mob-chat-row ${active ? "active" : ""} ${switching ? "switching" : ""} ${presence.state === "limited" ? "is-limited" : ""}" data-provider-id="${escapeHtml(acc.providerId)}" data-switch-uuid="${escapeHtml(acc.uuid)}">
           <div class="wx-chat-avatar ${isAlertSub ? "warn" : ""}">
             ${(() => {
-              const av = resolveAccountAvatarUrl(acc);
-              return av ? `<img src="${escapeHtml(av)}" alt="" class="wx-avatar-img" draggable="false" />` : `<span>${escapeHtml(computeAvatarText(acc))}</span>`;
+              return htmlAvatar(kunciAvatarAkun(acc.providerId, acc.uuid), acc.alias, "wx-avatar-isi", resolveAccountAvatarUrl(acc));
             })()}
             <span class="wx-micro-badge">${renderProviderLogo(prov, "wx-micro-logo")}</span>
             ${unread > 0 ? renderUnreadBadgeHtml(unread) : renderPresencePip(presence)}
@@ -9285,7 +9314,7 @@ function renderMobileContactsTab(state: ManagerSnapshot): string {
                           .map(
                             (ext) => `
                             <div class="im-chat-row qq-ext-item" data-mobile-ext-chat-id="${escapeHtml(ext.id)}">
-                              <div class="avatar-wrap">${renderMemberAvatarNode(state, undefined, ext.name, "", ext.kind)}</div>
+                              <div class="avatar-wrap" data-avatar-edit="${escapeHtml(kunciAvatarEksternal(ext.kind, ext.id))}" data-avatar-nama="${escapeHtml(ext.name)}" title="Ganti Avatar &amp; Warna" role="button" aria-label="Ganti Avatar dan Warna ${escapeHtml(ext.name)}">${renderMemberAvatarNode(state, undefined, ext.name, "", ext.kind)}</div>
                               <div class="im-chat-main">
                                 <div class="im-chat-top">
                                   <span class="im-chat-name">${escapeHtml(ext.name)}</span>
@@ -11739,7 +11768,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
                 const selectedIdx = selectedTargets.findIndex((t) => sameAccountKey(t, m.key));
                 const activeTarget = selectedIdx >= 0;
                 const orderPrefix = workflowMode === "review" && activeTarget ? `${selectedIdx + 1}·` : "";
-                return `<button class="group-target-chip ${activeTarget ? "active" : ""}" data-group-target-provider="${escapeHtml(m.key.providerId)}" data-group-target-uuid="${escapeHtml(m.key.uuid)}" type="button">${orderPrefix}@${escapeHtml(m.alias)}</button>`;
+                return `<button class="group-target-chip ${activeTarget ? "active" : ""}" data-group-target-provider="${escapeHtml(m.key.providerId)}" data-group-target-uuid="${escapeHtml(m.key.uuid)}" type="button">${htmlAvatar(kunciAvatarAkun(m.key.providerId, m.key.uuid), m.alias, "group-chip-avatar")}${orderPrefix}@${escapeHtml(m.alias)}</button>`;
               })
               .join("")}
           </div>
@@ -12029,7 +12058,7 @@ function renderGroupRightStage(state: ManagerSnapshot): string {
                             data-group-target-provider="${escapeHtml(m.key.providerId)}"
                             data-group-target-uuid="${escapeHtml(m.key.uuid)}"
                             type="button"
-                          >${orderPrefix}@${escapeHtml(m.alias)}</button>
+                          >${htmlAvatar(kunciAvatarAkun(m.key.providerId, m.key.uuid), m.alias, "group-chip-avatar")}${orderPrefix}@${escapeHtml(m.alias)}</button>
                         `;
                       })
                       .join("")}
@@ -17558,6 +17587,14 @@ function bindEvents(state: ManagerSnapshot, provider: ProviderInfo): void {
     });
   });
 
+  document.querySelectorAll<HTMLElement>("[data-avatar-edit]").forEach((el) => {
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const kunci = el.dataset.avatarEdit;
+      if (kunci) bukaLembarAvatar(kunci, el.dataset.avatarNama || "Anggota");
+    });
+  });
+
   document.querySelectorAll<HTMLElement>("[data-rename-uuid]").forEach((btn) => {
     btn.addEventListener("click", async (ev) => {
       ev.stopPropagation();
@@ -20576,6 +20613,12 @@ function groupModalVisualSignature(s: ManagerSnapshot): string {
 }
 
 async function bootstrap(): Promise<void> {
+  initAvatar({
+    invoke,
+    onChanged: () => {
+      if (snapshot) render();
+    },
+  });
   // SUMO Fase 2: panel Kantor dimuat malas agar cold start tetap ringan.
   void import("./fase2")
     .then((m) => m.initFase2({ invoke, getSnapshot: () => snapshot }))

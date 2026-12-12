@@ -44,8 +44,14 @@ import {
   parseImporLama065,
   type MuatanCadangan,
 } from "./backup";
+import {
+  bukaLembarAvatar,
+  htmlAvatar,
+  semuaPengaturanAvatar,
+  terapkanImporAvatar,
+} from "./avatar";
 
-const VERSI_APLIKASI = "0.4.2";
+const VERSI_APLIKASI = "0.5.0";
 
 export interface Fase2Deps {
   invoke: (cmd: string, args?: any) => Promise<any>;
@@ -521,12 +527,14 @@ function grupAktif(snap: any): any | null {
 function htmlKartuAnggota(a: AnggotaInfo): string {
   return `<div class="f2-anggota${a.mandor ? " f2-anggota-mandor" : ""}">
     ${a.mandor ? `<span class="f2-lencana-mandor">MANDOR</span>` : ""}
+    ${htmlAvatar(a.kunci, a.nama, "f2-anggota-avatar")}
     <div class="f2-anggota-nama">${esc(a.nama)}</div>
     <div class="f2-anggota-meta">${esc(a.provider)} · ${esc(a.peran)}</div>
     <div class="f2-anggota-meta">
       <span class="f2-status ${a.status === "Sibuk" ? "f2-status-sibuk" : "f2-status-siap"}">${a.status}</span>
       <span class="f2-anggota-skill">${a.jumlahSkill} skill tercatat</span>
     </div>
+    <button type="button" class="f2-tombol-kecil" data-aksi="avatar-ganti" data-kunci="${esc(a.kunci)}" data-nama="${esc(a.nama)}">Ganti Avatar &amp; Warna</button>
   </div>`;
 }
 
@@ -583,7 +591,7 @@ function renderKantor(snap: any): string {
          <ul class="f2-daftar">${terakhir
            .map(
              (m: any) => `<li class="f2-butir">
-               <div class="f2-butir-judul">${esc(m?.senderName || (m?.role === "user" ? "Pengguna" : "Anggota"))}
+               <div class="f2-butir-judul">${m?.sender ? htmlAvatar(kunciAkun(m.sender), String(m?.senderName || "Anggota"), "f2-butir-avatar") : ""}${esc(m?.senderName || (m?.role === "user" ? "Pengguna" : "Anggota"))}
                  <span class="f2-butir-waktu">${esc(fmtWaktu(Number(m?.createdAtMs)))}</span>
                  ${m?.stageLabel ? `<span class="f2-lencana">${esc(m.stageLabel)}</span>` : ""}
                </div>
@@ -1173,6 +1181,10 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
     panelEl?.classList.add("f2-panel-sembunyi");
     return;
   }
+  if (aksi === "avatar-ganti") {
+    bukaLembarAvatar(tombol.dataset.kunci || "", tombol.dataset.nama || "Anggota");
+    return;
+  }
   if (aksi === "muat-ulang") {
     renderIsi();
     toast("Data dimuat ulang dari aplikasi.");
@@ -1440,6 +1452,7 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
         templateSendiri: lsBaca(LS.template, []),
         inventaris: lsBaca(LS.inventaris, {}),
         pesertaApi: lsBaca(LS.api, []),
+        avatar: semuaPengaturanAvatar(),
         tugas: lsBaca(LS.tugas, []),
         modeLancar: lsBool(LS.modeLancar),
         kunciSaatMulai: lsBool(LS.kunciSaatMulai),
@@ -1499,6 +1512,7 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
         skill: [],
         inventaris: {},
         pesertaApi: [],
+        avatar: {},
         tugas: [],
         pengaturan: {},
       };
@@ -1607,12 +1621,14 @@ function terapkanImporCadangan(m: MuatanCadangan): string {
     lsSetBool(LS.kunciSaatMulai, m.pengaturan.kunciSaatMulai);
   }
 
+  const avatarBaru = terapkanImporAvatar(m.avatar);
+
   const daftarAkun = m.akun.map((a) => `${a.alias || a.uuid} (${a.providerNama})`).join(", ");
   const daftarGrup = m.grup
     .map((g) => `${g.nama} [${g.modeKerja}, ${g.anggota.length} anggota${g.mandor ? ", mandor tercatat" : ""}]`)
     .join(", ");
   return [
-    `Impor selesai. Masuk ke panel: ${skillBaru} skill baru, ${templateBaru} template baru, ${tugasBaru} tugas baru, ${pesertaBaru} peserta API baru (tanpa kunci — tempel ulang di tab API).`,
+    `Impor selesai. Masuk ke panel: ${skillBaru} skill baru, ${templateBaru} template baru, ${tugasBaru} tugas baru, ${pesertaBaru} peserta API baru (tanpa kunci — tempel ulang di tab API), ${avatarBaru} pengaturan avatar (preset/aksen saja — berkas foto tidak ikut cadangan, pilih ulang foto di lembar avatar).`,
     m.akun.length
       ? `Akun dari cadangan (${m.akun.length}): ${daftarAkun}. Tambahkan akun ini di layar akun lalu login ulang satu per satu — sesi tidak ikut cadangan.`
       : "",
@@ -1751,6 +1767,9 @@ export function initFase2(depsMasuk: {
   if (lsBool(LS.modeLancar)) {
     document.documentElement.classList.add("f2-mode-lancar");
   }
+  window.addEventListener("sumo-avatar-berubah", () => {
+    if (panelEl && !panelEl.classList.contains("f2-panel-sembunyi")) renderIsi();
+  });
 
   const fab = document.createElement("button");
   fab.id = "sumo-fase2-fab";

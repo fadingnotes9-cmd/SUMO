@@ -83,6 +83,107 @@ fn ensure_manager_webview(webview: &tauri::Webview, aksi: &str) -> Result<(), St
   Ok(())
 }
 
+// SUMO 0.5 tahap 1 — foto avatar anggota. Frontend memperkecil foto
+// galeri <= 256px JPEG lalu mengirim data-URL; backend menyimpan berkas
+// di folder internal aplikasi (app_data/avatars/<hash-kunci>.jpg) dan
+// mengembalikan avatarRef (nama berkas saja). Berkas foto tidak pernah
+// ikut ekspor cadangan — hanya referensinya.
+fn avatar_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+  let dir = app
+    .path()
+    .app_data_dir()
+    .map_err(|err| format!("Folder data aplikasi tidak ditemukan: {err}"))?
+    .join("avatars");
+  std::fs::create_dir_all(&dir)
+    .map_err(|err| format!("Gagal membuat folder avatar: {err}"))?;
+  Ok(dir)
+}
+
+fn avatar_ref_aman(avatar_ref: &str) -> Option<String> {
+  let nama = avatar_ref.trim();
+  // Hanya nama berkas avatar kita: huruf/angka/-/_ + .jpg, tanpa jalur.
+  if nama.is_empty()
+    || nama.len() > 120
+    || !nama.ends_with(".jpg")
+    || nama.contains('/')
+    || nama.contains('\\')
+    || nama.contains("..")
+    || !nama
+      .chars()
+      .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+  {
+    return None;
+  }
+  Some(nama.to_string())
+}
+
+#[tauri::command]
+async fn save_avatar_image(
+  app: AppHandle,
+  webview: tauri::Webview,
+  kunci: String,
+  data_url: String,
+) -> Result<String, String> {
+  ensure_manager_webview(&webview, "menyimpan foto avatar")?;
+  use base64::Engine as _;
+  let b64 = data_url
+    .strip_prefix("data:image/jpeg;base64,")
+    .ok_or_else(|| "Foto avatar harus JPEG hasil perkecilan aplikasi".to_string())?;
+  // 256px JPEG jauh di bawah batas ini; tolak muatan raksasa.
+  if b64.len() > 700_000 {
+    return Err("Foto avatar terlalu besar".to_string());
+  }
+  let bytes = base64::engine::general_purpose::STANDARD
+    .decode(b64)
+    .map_err(|_| "Foto avatar tidak terbaca".to_string())?;
+  if bytes.len() < 3 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
+    return Err("Foto avatar bukan JPEG yang sah".to_string());
+  }
+  // Nama berkas dari hash kunci akun/anggota — stabil per anggota,
+  // tanpa membocorkan uuid di nama berkas.
+  let mut hash: u64 = 0xcbf29ce484222325;
+  for b in kunci.as_bytes() {
+    hash ^= u64::from(*b);
+    hash = hash.wrapping_mul(0x100000001b3);
+  }
+  let avatar_ref = format!("avatar-{hash:016x}.jpg");
+  let tujuan = avatar_dir(&app)?.join(&avatar_ref);
+  std::fs::write(&tujuan, &bytes)
+    .map_err(|err| format!("Gagal menyimpan foto avatar: {err}"))?;
+  Ok(avatar_ref)
+}
+
+#[tauri::command]
+async fn load_avatar_image(
+  app: AppHandle,
+  webview: tauri::Webview,
+  avatar_ref: String,
+) -> Result<String, String> {
+  ensure_manager_webview(&webview, "memuat foto avatar")?;
+  use base64::Engine as _;
+  let nama = avatar_ref_aman(&avatar_ref)
+    .ok_or_else(|| "Referensi avatar tidak sah".to_string())?;
+  let bytes = std::fs::read(avatar_dir(&app)?.join(&nama))
+    .map_err(|_| "Berkas foto avatar tidak ada di perangkat ini".to_string())?;
+  Ok(format!(
+    "data:image/jpeg;base64,{}",
+    base64::engine::general_purpose::STANDARD.encode(&bytes)
+  ))
+}
+
+#[tauri::command]
+async fn delete_avatar_image(
+  app: AppHandle,
+  webview: tauri::Webview,
+  avatar_ref: String,
+) -> Result<(), String> {
+  ensure_manager_webview(&webview, "menghapus foto avatar")?;
+  let nama = avatar_ref_aman(&avatar_ref)
+    .ok_or_else(|| "Referensi avatar tidak sah".to_string())?;
+  let _ = std::fs::remove_file(avatar_dir(&app)?.join(&nama));
+  Ok(())
+}
+
 #[tauri::command]
 async fn app_pin_status(webview: tauri::Webview) -> Result<AppPinStatus, String> {
   ensure_manager_webview(&webview, "melihat status PIN aplikasi")?;
@@ -2969,6 +3070,9 @@ pub fn run() {
       retry_direct_message,
       export_chat_markdown,
       save_backup_file,
+      save_avatar_image,
+      load_avatar_image,
+      delete_avatar_image,
       set_protocol_capture_enabled,
       export_protocol_capture,
       remove_account,

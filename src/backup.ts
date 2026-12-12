@@ -74,6 +74,13 @@ export interface PesertaApiCadangan {
   // Kunci API TIDAK ikut — hanya nama provider + label peserta.
 }
 
+export interface AvatarCadangan {
+  // Hanya referensi/preset/aksen — berkas foto TIDAK ikut cadangan.
+  avatarRef: string | null;
+  avatarPresetId: string | null;
+  accentId: string | null;
+}
+
 export interface MuatanCadangan {
   akun: AkunCadangan[];
   grup: GrupCadangan[];
@@ -81,6 +88,7 @@ export interface MuatanCadangan {
   skill: SkillCadangan[];
   inventaris: Record<string, { skillIds: string[]; dilaporkanMs: number | null; ringkasan: string }>;
   pesertaApi: PesertaApiCadangan[];
+  avatar: Record<string, AvatarCadangan>;
   tugas: { judul: string; kolom: string }[];
   pengaturan: Record<string, string | number | boolean | string[]>;
 }
@@ -91,6 +99,7 @@ export interface DataLokalCadangan {
   templateSendiri?: any[];
   inventaris?: Record<string, any>;
   pesertaApi?: any[];
+  avatar?: Record<string, any>;
   tugas?: any[];
   modeLancar?: boolean;
   kunciSaatMulai?: boolean;
@@ -220,11 +229,25 @@ export function bangunMuatan(snapshot: any, lokal: DataLokalCadangan): MuatanCad
   if (typeof lokal.modeLancar === "boolean") pengaturan.modeLancar = lokal.modeLancar;
   if (typeof lokal.kunciSaatMulai === "boolean") pengaturan.kunciSaatMulai = lokal.kunciSaatMulai;
 
+  // Avatar 0.5: allowlist tiga field saja. avatarRef yang berbentuk
+  // data-URL/jalur ditolak — berkas foto tidak pernah ikut ekspor.
+  const avatar: Record<string, AvatarCadangan> = {};
+  for (const [kunci, v] of Object.entries(lokal.avatar ?? {})) {
+    const ref = typeof (v as any)?.avatarRef === "string" ? (v as any).avatarRef : null;
+    avatar[teks(kunci, 200)] = {
+      avatarRef:
+        ref && /^[A-Za-z0-9._-]+\.jpg$/.test(ref) && !ref.includes("..") ? teks(ref, 120) : null,
+      avatarPresetId:
+        typeof (v as any)?.avatarPresetId === "string" ? teks((v as any).avatarPresetId, 40) : null,
+      accentId: typeof (v as any)?.accentId === "string" ? teks((v as any).accentId, 40) : null,
+    };
+  }
+
   const tugas = daftar(lokal.tugas)
     .map((t: any) => ({ judul: teks(t?.judul, 300), kolom: teks(t?.kolom || "belum", 20) }))
     .filter((t) => t.judul);
 
-  return { akun, grup, template, skill, inventaris, pesertaApi, tugas, pengaturan };
+  return { akun, grup, template, skill, inventaris, pesertaApi, avatar, tugas, pengaturan };
 }
 
 /* ------------------------------------------------------------------ */
@@ -354,6 +377,29 @@ export async function dekripsiCadangan(
     skill: daftar(muatan?.skill),
     inventaris: muatan?.inventaris && typeof muatan.inventaris === "object" ? muatan.inventaris : {},
     pesertaApi: daftar(muatan?.pesertaApi),
+    avatar: (() => {
+      // Allowlist ulang saat impor: hanya tiga field, ref foto harus
+      // nama berkas .jpg polos (berkas foto sendiri tidak ikut cadangan).
+      const bersih: Record<string, AvatarCadangan> = {};
+      const mentah =
+        muatan?.avatar && typeof muatan.avatar === "object" ? muatan.avatar : {};
+      for (const [kunci, v] of Object.entries(mentah)) {
+        const ref = typeof (v as any)?.avatarRef === "string" ? (v as any).avatarRef : null;
+        bersih[teks(kunci, 200)] = {
+          avatarRef:
+            ref && /^[A-Za-z0-9._-]+\.jpg$/.test(ref) && !ref.includes("..")
+              ? teks(ref, 120)
+              : null,
+          avatarPresetId:
+            typeof (v as any)?.avatarPresetId === "string"
+              ? teks((v as any).avatarPresetId, 40)
+              : null,
+          accentId:
+            typeof (v as any)?.accentId === "string" ? teks((v as any).accentId, 40) : null,
+        };
+      }
+      return bersih;
+    })(),
     tugas: daftar(muatan?.tugas),
     pengaturan:
       muatan?.pengaturan && typeof muatan.pengaturan === "object" ? muatan.pengaturan : {},

@@ -157,6 +157,9 @@ type AccountProxyHealthResult = {
 };
 
 const proxyHealthMap = new Map<string, AccountProxyHealthResult>();
+/* Kapan akun Muse/Dot mulai terlihat "menyinkronkan kuota" tanpa
+ * detail; lewat 60 detik labelnya jadi status jujur (0.6.4). */
+const sinkronKuotaSejak = new Map<string, number>();
 let proxyHealthInFlight = false;
 
 function proxyHealthKey(providerId: ProviderId, uuid: string): string {
@@ -8818,10 +8821,28 @@ function renderAccountRowHtml(
   } else if (hasPageError) {
     compactSubHtml = `<div class="account-sub auth-page-error"><span class="auth-dot-inline error"></span><span class="quota-label-text">${escapeHtml(tBackend(pageError!))}</span><button class="inline-relogin-btn" data-provider-id="${escapeHtml(acc.providerId)}" data-relogin-uuid="${escapeHtml(acc.uuid)}" type="button">${tHtml("清理重登")}</button></div>`;
   } else if (!hasDetail) {
-    const fallbackLabel = acc.autoAlias
-      ? t("登录后自动同步额度")
-      : t("正在同步额度明细…");
-    const quotaLabel = acc.quotaText ? tBackend(acc.quotaText) : fallbackLabel;
+    /* Akun situs web (Google/Claude/Gemini lewat situs kustom) tidak
+     * punya data kuota: jangan tampilkan "menyinkronkan detail kuota"
+     * yang tidak akan pernah selesai (keluhan Bagus 12 Des 20:22).
+     * Status benarnya sesi web terisolasi; terakhir aktif tampil di
+     * chip status slot. Hanya Muse/Dot yang punya kuota. */
+    const punyaKuota = acc.providerId === "muse" || acc.providerId === "dot";
+    if (!punyaKuota) {
+      compactSubHtml = `<div class="account-sub"><span class="quota-label-text">Sesi web terisolasi</span></div>`;
+    } else {
+    /* Batas waktu menyinkronkan: lewat 60 detik tanpa detail, status
+     * berubah jujur, tidak berputar selamanya. */
+    const kunciSinkron = `${acc.providerId}:${acc.uuid}`;
+    if (!sinkronKuotaSejak.has(kunciSinkron)) {
+      sinkronKuotaSejak.set(kunciSinkron, Date.now());
+    }
+    const sinkronBasi = Date.now() - (sinkronKuotaSejak.get(kunciSinkron) ?? 0) > 60_000;
+    const fallbackLabel = sinkronBasi
+      ? "Kuota belum terbaca — buka akun untuk menyegarkan"
+      : acc.autoAlias
+        ? t("登录后自动同步额度")
+        : t("正在同步额度明细…");
+    const quotaLabel = acc.quotaText && !sinkronBasi ? tBackend(acc.quotaText) : fallbackLabel;
     const isEmpty =
       acc.quotaPercent === 0 || Boolean(acc.quotaText?.includes("用尽"));
     const isLow =
@@ -8838,6 +8859,10 @@ function renderAccountRowHtml(
         ? `<span class="mini-quota-track"><span class="mini-quota-fill ${isEmpty ? "empty" : isLow ? "low" : ""}" data-bar-pct="${Math.round(Math.max(0, Math.min(100, 100 - acc.quotaPercent)))}"></span></span>`
         : "";
     compactSubHtml = `<div class="${subClass}">${barHtml}<span class="quota-label-text">${escapeHtml(quotaLabel)}</span></div>`;
+    }
+  }
+  if (hasDetail) {
+    sinkronKuotaSejak.delete(`${acc.providerId}:${acc.uuid}`);
   }
 
   const rowClass = [

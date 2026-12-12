@@ -1843,3 +1843,65 @@ html.f2-mode-lancar .f2-kunci-kartu {
   margin: 0;
   max-width: 100%;
 }
+
+/* ---------- 0.6.0: statistik 7 hari + cek IP + onboarding ----------
+   Lebar isian batang lewat data-bar-pct (aturan di styles.css),
+   bukan inline style — pelajaran CSP 0.5.3. */
+.f2-stat-baris {
+  display: grid;
+  grid-template-columns: 30% 1fr 96px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+}
+.f2-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--f2-text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.f2-stat-rel {
+  display: block;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--f2-fill);
+  overflow: hidden;
+}
+.f2-stat-isian {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #22c55e;
+}
+.f2-stat-isian-anggota { background: #3b82f6; }
+.f2-stat-angka {
+  font-size: 12.5px;
+  color: var(--f2-text-sub);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#sumo-fase2-onboarding {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--f2-panel-bg);
+  z-index: 1100;
+}
+.f2-onboarding-kartu {
+  text-align: left;
+  max-width: 420px;
+}
+.f2-onboarding-kartu .f2-baris { flex-wrap: wrap; }
+@media (max-width: 480px) {
+  .f2-stat-baris { grid-template-columns: 29% 1fr 88px; gap: 8px; }
+  .f2-stat-angka { font-size: 11.5px; }
+}

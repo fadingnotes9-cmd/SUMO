@@ -51,7 +51,7 @@ import {
   terapkanImporAvatar,
 } from "./avatar";
 
-const VERSI_APLIKASI = "0.5.0";
+const VERSI_APLIKASI = "0.6.0";
 
 export interface Fase2Deps {
   invoke: (cmd: string, args?: any) => Promise<any>;
@@ -62,7 +62,7 @@ export interface Fase2Deps {
 /* Tipe data lokal                                                     */
 /* ------------------------------------------------------------------ */
 
-type TabId = "kantor" | "skill" | "template" | "api" | "keamanan";
+type TabId = "kantor" | "statistik" | "skill" | "template" | "api" | "keamanan";
 type KolomTugas = "belum" | "jalan" | "selesai";
 
 interface Tugas {
@@ -663,6 +663,342 @@ function renderKantor(snap: any): string {
 }
 
 /* ------------------------------------------------------------------ */
+/* Tab STATISTIK — aktivitas 7 hari + cek IP + mode jaga slot (0.6.0)  */
+/* ------------------------------------------------------------------ */
+
+interface HasilIp {
+  ip: string | null;
+  lokasi: string | null;
+  latensiMs: number | null;
+  ok: boolean;
+  waktuMs: number;
+  galat: string | null;
+}
+
+let hasilIpPerangkat: HasilIp | null = null;
+let memuatIpPerangkat = false;
+const hasilIpAkun = new Map<string, HasilIp>();
+const memuatIpAkun = new Set<string>();
+
+/* Mode jaga slot: selama aplikasi berjalan, sinkron kuota berkala
+   menjaga sesi akun tetap hangat + WakeLock layar bila WebView
+   mendukung. Jujur: ini bukan foreground service Android — bila
+   aplikasi ditutup/dibunuh sistem, penjagaan berhenti. */
+const LS_JAGA_SLOT = "sumo_fase2_jaga_slot";
+const LS_ONBOARDING = "sumo_fase2_onboarding_selesai";
+let timerJagaSlot: number | undefined;
+let wakeLockJaga: any = null;
+let jagaTerakhirMs: number | null = null;
+let jagaGalatTerakhir = "";
+
+async function denyutJagaSlot(): Promise<void> {
+  if (!deps) return;
+  try {
+    await deps.invoke("trigger_quota_sync");
+    jagaTerakhirMs = Date.now();
+    jagaGalatTerakhir = "";
+  } catch {
+    jagaGalatTerakhir = "Sinkron kuota terakhir gagal; dicoba lagi pada denyut berikutnya.";
+  }
+  if (panelEl && !panelEl.classList.contains("f2-panel-sembunyi") && tabAktif === "statistik") {
+    renderIsi(true);
+  }
+}
+
+async function terapkanJagaSlot(): Promise<void> {
+  const aktif = lsBool(LS_JAGA_SLOT);
+  window.clearInterval(timerJagaSlot);
+  timerJagaSlot = undefined;
+  if (!aktif) {
+    try { await wakeLockJaga?.release?.(); } catch { /* abaikan */ }
+    wakeLockJaga = null;
+    return;
+  }
+  try {
+    wakeLockJaga = await (navigator as any).wakeLock?.request?.("screen");
+  } catch {
+    wakeLockJaga = null; // WebView tidak mendukung; penjagaan tetap jalan tanpa WakeLock
+  }
+  void denyutJagaSlot();
+  timerJagaSlot = window.setInterval(() => void denyutJagaSlot(), 5 * 60 * 1000);
+}
+
+function labelHari(tanggal: Date, hariIni: boolean): string {
+  const teks = tanggal.toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" });
+  return hariIni ? `Hari ini · ${teks}` : teks;
+}
+
+function renderStatistik(snap: any): string {
+  const grup = daftarGrup(snap);
+  const sekarang = new Date();
+  const awalHariIni = new Date(sekarang.getFullYear(), sekarang.getMonth(), sekarang.getDate());
+  const hari: { awalMs: number; label: string; pesan: number; perintah: number }[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const t = new Date(awalHariIni.getTime() - i * 24 * 60 * 60 * 1000);
+    hari.push({ awalMs: t.getTime(), label: labelHari(t, i === 0), pesan: 0, perintah: 0 });
+  }
+  const awalJendela = hari[0].awalMs;
+  let pesanTerawalMs: number | null = null;
+  let totalPesan = 0;
+  let totalPerintah = 0;
+  const perPengirim = new Map<string, { nama: string; jumlah: number }>();
+  for (const g of grup) {
+    for (const m of Array.isArray(g?.messages) ? g.messages : []) {
+      const ms = Number(m?.createdAtMs);
+      if (!Number.isFinite(ms) || ms <= 0) continue;
+      if (pesanTerawalMs === null || ms < pesanTerawalMs) pesanTerawalMs = ms;
+      if (ms < awalJendela) continue;
+      const idx = Math.min(6, Math.floor((ms - awalJendela) / (24 * 60 * 60 * 1000)));
+      hari[idx].pesan++;
+      totalPesan++;
+      const label = String(m?.stageLabel ?? "").toLowerCase();
+      if (label.includes("mandor") || label.includes("commander")) {
+        hari[idx].perintah++;
+        totalPerintah++;
+      }
+      const kunci = m?.sender ? kunciAkun(m.sender) : "pengguna";
+      const nama = String(m?.senderName || (m?.role === "user" ? "Bagus (pengguna)" : "Anggota"));
+      const ada = perPengirim.get(kunci);
+      if (ada) ada.jumlah++;
+      else perPengirim.set(kunci, { nama, jumlah: 1 });
+    }
+  }
+  const maksHari = Math.max(0, ...hari.map((h) => h.pesan));
+  const tersibuk = hari.reduce((a, b) => (b.pesan > a.pesan ? b : a), hari[0]);
+  const rataRata = (totalPesan / 7).toLocaleString("id-ID", { maximumFractionDigits: 1 });
+  const awalCatatanMs = pesanTerawalMs === null
+    ? null
+    : new Date(new Date(pesanTerawalMs).getFullYear(), new Date(pesanTerawalMs).getMonth(), new Date(pesanTerawalMs).getDate()).getTime();
+
+  const batangHari = hari.map((h) => {
+    const belumTercatat = awalCatatanMs === null || h.awalMs < awalCatatanMs;
+    const pct = maksHari > 0 ? Math.round((h.pesan / maksHari) * 100) : 0;
+    return `<div class="f2-stat-baris">
+      <span class="f2-stat-label">${esc(h.label)}</span>
+      <span class="f2-stat-rel"><span class="f2-stat-isian" data-bar-pct="${pct}"></span></span>
+      <span class="f2-stat-angka">${belumTercatat && h.pesan === 0 ? "belum tercatat" : `${h.pesan} pesan${h.perintah ? ` · ${h.perintah} perintah` : ""}`}</span>
+    </div>`;
+  }).join("");
+
+  const pengirimUrut = [...perPengirim.entries()].sort((a, b) => b[1].jumlah - a[1].jumlah).slice(0, 8);
+  const maksPengirim = Math.max(0, ...pengirimUrut.map(([, v]) => v.jumlah));
+  const batangPengirim = pengirimUrut.length
+    ? pengirimUrut.map(([kunci, v]) => {
+        const pct = maksPengirim > 0 ? Math.round((v.jumlah / maksPengirim) * 100) : 0;
+        return `<div class="f2-stat-baris">
+          <span class="f2-stat-label">${kunci !== "pengguna" ? htmlAvatar(kunci, v.nama, "f2-butir-avatar") : ""}${esc(v.nama)}</span>
+          <span class="f2-stat-rel"><span class="f2-stat-isian f2-stat-isian-anggota" data-bar-pct="${pct}"></span></span>
+          <span class="f2-stat-angka">${v.jumlah} pesan</span>
+        </div>`;
+      }).join("")
+    : `<p class="f2-kosong">Belum ada pesan grup tercatat dalam 7 hari terakhir.</p>`;
+
+  const akun = daftarAkun(snap);
+  const barisIpAkun = akun.length
+    ? akun.map((a: any) => {
+        const kunci = kunciAkun(a);
+        const hasil = hasilIpAkun.get(kunci);
+        const memuat = memuatIpAkun.has(kunci);
+        const jalur = a?.proxyPoolId
+          ? "Kolam proxy"
+          : String(a?.proxyUrl ?? "").trim()
+            ? `Proxy mandiri${a?.proxyViaRelay ? " via relay" : ""}`
+            : "Jaringan langsung (tanpa proxy)";
+        return `<li class="f2-butir">
+          <div class="f2-butir-judul">${htmlAvatar(kunci, String(a?.alias || "Akun"), "f2-butir-avatar")}${esc(a?.alias || a?.uuid || "Akun")}
+            <span class="f2-lencana">${esc(namaProvider(snap, String(a?.providerId ?? "")))}</span></div>
+          <div class="f2-butir-meta">Jalur: ${esc(jalur)}</div>
+          ${hasil ? htmlHasilIp(hasil) : `<div class="f2-butir-meta">IP keluar belum diperiksa.</div>`}
+          <div class="f2-baris">
+            <button type="button" class="f2-tombol-kecil" data-aksi="ip-akun" data-kunci="${esc(kunci)}" ${memuat ? "disabled" : ""}>${memuat ? "Memeriksa…" : hasil ? "Periksa ulang IP akun" : "Cek IP akun"}</button>
+          </div>
+        </li>`;
+      }).join("")
+    : `<p class="f2-kosong">Belum ada akun di data aplikasi.</p>`;
+
+  const jagaAktif = lsBool(LS_JAGA_SLOT);
+  return `
+  <section class="f2-bagian">
+    <h3 class="f2-judul-bagian">Statistik aktivitas 7 hari</h3>
+    <div class="f2-monitor">
+      <div class="f2-monitor-kartu"><span class="f2-monitor-angka">${totalPesan}</span><span class="f2-monitor-label">Pesan grup 7 hari</span></div>
+      <div class="f2-monitor-kartu"><span class="f2-monitor-angka">${rataRata}</span><span class="f2-monitor-label">Rata-rata pesan/hari</span></div>
+      <div class="f2-monitor-kartu"><span class="f2-monitor-angka">${totalPerintah}</span><span class="f2-monitor-label">Perintah mandor</span></div>
+      <div class="f2-monitor-kartu"><span class="f2-monitor-angka">${maksHari}</span><span class="f2-monitor-label">Hari tersibuk (${esc(tersibuk.label)})</span></div>
+    </div>
+    <h4 class="f2-judul-kecil">Pesan per hari</h4>
+    ${batangHari}
+    <h4 class="f2-judul-kecil">Per anggota (7 hari)</h4>
+    ${batangPengirim}
+    <p class="f2-catatan">Sumber: pesan grup yang tersimpan di perangkat ini saja. Hari sebelum pesan pertama tercatat ditandai "belum tercatat" — bukan nol karangan. Pesan yang dihapus dan chat 1-lawan-1 di luar grup tidak ikut terhitung.</p>
+  </section>
+  <section class="f2-bagian">
+    <h3 class="f2-judul-bagian">Cek IP</h3>
+    <p class="f2-catatan">Pemeriksaan hanya berjalan saat tombol ditekan. Backend aplikasi bertanya ke <strong>ipinfo.io</strong> (cadangan <strong>api.ipify.org</strong>) — layanan itu melihat IP yang diperiksa, begitulah IP publik diketahui. Hasil hanya tampil di perangkat ini dan tidak disimpan. Untuk akun berproxy, yang terlihat layanan adalah IP keluar proxy-nya.</p>
+    <div class="f2-butir">
+      <div class="f2-butir-judul">IP publik perangkat ini</div>
+      ${hasilIpPerangkat ? htmlHasilIp(hasilIpPerangkat) : `<div class="f2-butir-meta">Belum diperiksa.</div>`}
+      <div class="f2-baris">
+        <button type="button" class="f2-tombol-kecil f2-tombol-utama" data-aksi="ip-perangkat" ${memuatIpPerangkat ? "disabled" : ""}>${memuatIpPerangkat ? "Memeriksa…" : hasilIpPerangkat ? "Periksa ulang" : "Periksa IP perangkat"}</button>
+      </div>
+    </div>
+    <h4 class="f2-judul-kecil">IP keluar per akun</h4>
+    <ul class="f2-daftar">${barisIpAkun}</ul>
+  </section>
+  <section class="f2-bagian">
+    <h3 class="f2-judul-bagian">Mode jaga slot</h3>
+    <label class="f2-cek">
+      <input type="checkbox" id="f2-jaga-slot" ${jagaAktif ? "checked" : ""}>
+      <span>Jaga slot tetap hangat (sinkron kuota tiap 5 menit selama aplikasi berjalan)</span>
+    </label>
+    <p class="f2-catatan">Jujur soal batasnya: penjagaan berjalan selama proses aplikasi hidup — sinkron kuota berkala menyentuh sesi tiap akun dan WakeLock layar diminta bila WebView mendukung. Ini <strong>bukan</strong> foreground service Android; bila aplikasi ditutup atau dibunuh sistem, penjagaan berhenti dan slot bisa dingin lagi.</p>
+    ${jagaAktif ? `<p class="f2-catatan">Status: menyala${jagaTerakhirMs ? ` · denyut terakhir ${esc(fmtWaktu(jagaTerakhirMs))}` : " · denyut pertama berjalan"}${jagaGalatTerakhir ? ` · ${esc(jagaGalatTerakhir)}` : ""}</p>` : `<p class="f2-catatan">Status: mati.</p>`}
+  </section>
+  <section class="f2-bagian">
+    <h3 class="f2-judul-bagian">Panduan mulai 5 menit</h3>
+    <p class="f2-catatan">Baru pertama kali memakai SUMO? Buka panduan singkat Bahasa Indonesia: tambah akun, buat grup + mandor, avatar &amp; skill, PIN + cadangan.</p>
+    <button type="button" class="f2-tombol" data-aksi="onboarding-buka">Buka panduan mulai</button>
+  </section>`;
+}
+
+function htmlHasilIp(h: HasilIp): string {
+  if (h.galat) {
+    return `<div class="f2-butir-meta">Gagal memeriksa: ${esc(h.galat)} · ${esc(fmtWaktu(h.waktuMs))}</div>`;
+  }
+  if (!h.ip) {
+    return `<div class="f2-butir-meta">Layanan cek IP tidak menjawab IP keluar${h.latensiMs !== null ? ` (latensi ${h.latensiMs} ms)` : ""}. Coba lagi — angka tidak dikarang. · ${esc(fmtWaktu(h.waktuMs))}</div>`;
+  }
+  return `<div class="f2-butir-meta"><strong class="f2-mono">${esc(h.ip)}</strong>${h.lokasi ? ` · ${esc(h.lokasi)}` : ""}${h.latensiMs !== null ? ` · latensi ${h.latensiMs} ms` : ""} · diperiksa ${esc(fmtWaktu(h.waktuMs))}</div>`;
+}
+
+async function periksaIpBackend(args: Record<string, unknown>): Promise<HasilIp> {
+  if (!deps) {
+    return { ip: null, lokasi: null, latensiMs: null, ok: false, waktuMs: Date.now(), galat: "Backend aplikasi belum siap." };
+  }
+  try {
+    const r = await deps.invoke("test_account_proxy", args);
+    return {
+      ip: r?.exitIp ? String(r.exitIp) : null,
+      lokasi: r?.exitLocation ? String(r.exitLocation) : null,
+      latensiMs: Number.isFinite(Number(r?.latencyMs)) ? Number(r.latencyMs) : null,
+      ok: !!r?.ok,
+      waktuMs: Date.now(),
+      galat: null,
+    };
+  } catch {
+    return { ip: null, lokasi: null, latensiMs: null, ok: false, waktuMs: Date.now(), galat: "Backend menolak/gagal menjalankan pemeriksaan (jaringan atau proxy tidak terjangkau)." };
+  }
+}
+
+async function cekIpPerangkat(): Promise<void> {
+  if (memuatIpPerangkat) return;
+  memuatIpPerangkat = true;
+  renderIsi(true);
+  const snap = snapshot();
+  const providerId = String(daftarAkun(snap)[0]?.providerId || snap?.providers?.[0]?.id || "muse");
+  hasilIpPerangkat = await periksaIpBackend({
+    providerId,
+    proxyUrl: "",
+    accountUuid: null,
+    proxyPoolId: null,
+    proxyPoolNodeId: null,
+    proxyViaRelay: false,
+  });
+  memuatIpPerangkat = false;
+  renderIsi(true);
+}
+
+async function cekIpAkun(kunci: string): Promise<void> {
+  if (memuatIpAkun.has(kunci)) return;
+  const snap = snapshot();
+  const akun = daftarAkun(snap).find((a: any) => kunciAkun(a) === kunci);
+  if (!akun) {
+    toast("Akun tidak ditemukan di data aplikasi.");
+    return;
+  }
+  memuatIpAkun.add(kunci);
+  renderIsi(true);
+  const hasil = await periksaIpBackend({
+    providerId: String(akun.providerId ?? "muse"),
+    proxyUrl: String(akun.proxyUrl ?? ""),
+    accountUuid: String(akun.uuid ?? ""),
+    proxyPoolId: akun.proxyPoolId || null,
+    proxyPoolNodeId: akun.proxyPoolNodeId || null,
+    proxyViaRelay: !!akun.proxyViaRelay,
+  });
+  hasilIpAkun.set(kunci, hasil);
+  memuatIpAkun.delete(kunci);
+  renderIsi(true);
+}
+
+/* Onboarding 5 menit — lapisan panduan Bahasa Indonesia. */
+let langkahOnboarding = 0;
+const LANGKAH_ONBOARDING: { judul: string; isi: string }[] = [
+  {
+    judul: "Selamat datang di SUMO",
+    isi: "SUMO adalah kantor multi-AI di HP kamu: banyak akun AI, satu meja kerja. Panduan ini ±5 menit, 4 langkah. Kamu bisa melewatinya dan membukanya lagi dari Kantor → Statistik.",
+  },
+  {
+    judul: "1 · Tambah akun",
+    isi: "Di tab Kontak, ketuk + untuk menambah akun AI (Muse, ChatGPT, Gemini, API, dan lain-lain). Akun utama sebaiknya tetap mode Web; mode Langsung (Direct Protocol) hanya untuk akun pekerja karena jalurnya tidak resmi dan ada risiko pembatasan akun.",
+  },
+  {
+    judul: "2 · Buat grup + pilih mandor",
+    isi: "Buat grup kantor, masukkan anggota, lalu pilih satu mandor. Mandor membagi tugasmu ke anggota, memeriksa laporan mereka, dan merangkum hasilnya untukmu. Sebut @nama anggota untuk memanggilnya langsung; mode Paralel untuk jawaban cepat tanpa mandor.",
+  },
+  {
+    judul: "3 · Avatar, skill, dan token",
+    isi: "Ketuk avatar akun untuk mengganti foto/preset/warna supaya anggota tidak tertukar. Ketuk bilah kuota akun untuk Monitor Token. Skill dipasang lewat perintah /pasang-skill di grup atau dicatat di Kantor → Skill.",
+  },
+  {
+    judul: "4 · Keamanan: PIN + cadangan",
+    isi: "Atur PIN di Kantor → Keamanan, lalu ekspor cadangan terenkripsi (.sumo-backup) dan simpan berkas + frasa sandinya terpisah. Cadangan tidak pernah membawa sesi login atau kunci API — di HP baru kamu login ulang, itu disengaja demi keamanan.",
+  },
+];
+
+function bukaOnboarding(): void {
+  langkahOnboarding = 0;
+  renderOnboarding();
+}
+
+function renderOnboarding(): void {
+  document.getElementById("sumo-fase2-onboarding")?.remove();
+  const langkah = LANGKAH_ONBOARDING[langkahOnboarding];
+  const terakhir = langkahOnboarding >= LANGKAH_ONBOARDING.length - 1;
+  const el = document.createElement("div");
+  el.id = "sumo-fase2-onboarding";
+  el.className = "f2-layar-kunci";
+  el.setAttribute("role", "dialog");
+  el.setAttribute("aria-label", "Panduan mulai SUMO");
+  el.innerHTML = `<div class="f2-kunci-kartu f2-onboarding-kartu">
+    <div class="f2-panel-judul">${esc(langkah.judul)}</div>
+    <p class="f2-catatan">${esc(langkah.isi)}</p>
+    <p class="f2-catatan">Langkah ${langkahOnboarding + 1} dari ${LANGKAH_ONBOARDING.length}</p>
+    <div class="f2-baris">
+      ${langkahOnboarding > 0 ? `<button type="button" class="f2-tombol-kecil" data-onboarding="mundur">← Kembali</button>` : ""}
+      <button type="button" class="f2-tombol-kecil" data-onboarding="lewati">Lewati</button>
+      <button type="button" class="f2-tombol-kecil f2-tombol-utama" data-onboarding="lanjut">${terakhir ? "Selesai, mulai bekerja" : "Lanjut →"}</button>
+    </div>
+  </div>`;
+  document.body.appendChild(el);
+  el.addEventListener("click", (ev) => {
+    const tombol = (ev.target as HTMLElement).closest<HTMLElement>("[data-onboarding]");
+    if (!tombol) return;
+    const aksi = tombol.dataset.onboarding;
+    if (aksi === "mundur") {
+      langkahOnboarding = Math.max(0, langkahOnboarding - 1);
+      renderOnboarding();
+    } else if (aksi === "lewati" || terakhir) {
+      lsSetBool(LS_ONBOARDING, true);
+      el.remove();
+    } else {
+      langkahOnboarding++;
+      renderOnboarding();
+    }
+  });
+}
+
+/* ------------------------------------------------------------------ */
 /* Tab SKILL                                                           */
 /* ------------------------------------------------------------------ */
 
@@ -1067,6 +1403,17 @@ function renderKeamanan(snap: any): string {
     <p class="f2-catatan">Untuk HP kentang: mode lancar menambah class <span class="f2-mono">f2-mode-lancar</span> ke dokumen sehingga CSS mematikan efek blur dan animasi berat. Gerbang performa Fase 2: panel harus tetap ringan dibuka di HP kelas bawah — bila masih terasa berat, laporkan sebagai bug performa, bukan ditambal efek baru.</p>
   </section>
   <section class="f2-bagian">
+    <h3 class="f2-judul-bagian">Keamanan token</h3>
+    <p class="f2-catatan">Lapisan yang benar-benar berjalan di versi ini:</p>
+    <ul class="f2-daftar">
+      <li class="f2-butir"><div class="f2-butir-isi"><strong>Data akun &amp; token sesi</strong> tersimpan terenkripsi AES-256-GCM di perangkat (berkas data akun tidak plaintext; berkas plaintext lama dimigrasi lalu ditulis ulang terenkripsi).</div></li>
+      <li class="f2-butir"><div class="f2-butir-isi"><strong>Kunci API peserta</strong> terenkripsi AES-GCM dari frasa sandi vault kamu; frasa tidak disimpan, kunci utuh tidak pernah ditampilkan.</div></li>
+      <li class="f2-butir"><div class="f2-butir-isi"><strong>PIN aplikasi</strong> hanya disimpan sebagai hash PBKDF2 + salt, bukan PIN plaintext.</div></li>
+      <li class="f2-butir"><div class="f2-butir-isi"><strong>Cadangan ekspor</strong> memakai daftar-izin: sesi/cookie, kunci API mentah, PIN, token sinkronisasi, dan konfigurasi proxy tidak pernah ikut berkas.</div></li>
+    </ul>
+    <p class="f2-catatan"><strong>Batas jujur:</strong> kunci enkripsi data akun masih berkas kunci perangkat di folder data yang sama, <strong>belum Android Keystore</strong>. Artinya enkripsi ini melindungi berkas data yang tersalin sendiri, tetapi bukan pengganti kunci layar HP dan PIN. Pembungkusan kunci dengan Android Keystore adalah pekerjaan lanjutan yang dinyatakan terbuka, bukan diklaim sudah ada.</p>
+  </section>
+  <section class="f2-bagian">
     <h3 class="f2-judul-bagian">Cadangan konfigurasi terenkripsi</h3>
     <p class="f2-catatan">Ekspor daftar akun, grup kantor + mandor, template, perpustakaan skill, inventaris, dan pengaturan aman ke satu berkas <span class="f2-mono">.sumo-backup</span> terenkripsi frasa sandi (PBKDF2 600.000 iterasi + AES-256-GCM). Berkas hasil ekspor tersimpan di folder <strong>Unduhan</strong> dengan nama <span class="f2-mono">sumo-backup-TANGGAL-JAM.sumo-backup</span> — nama dan lokasinya ditampilkan setelah ekspor. Pindah HP tidak lagi mulai dari nol.</p>
     <p class="f2-catatan"><strong>Tidak pernah ikut ekspor:</strong> semua bentuk kredensial — sesi login/cookie, kunci API mentah (hanya nama provider + label), PIN, token sinkronisasi, kata sandi WebDAV, frasa sync, dan konfigurasi/langganan proxy. Di perangkat baru kamu login ulang dan menempel kunci API lagi.</p>
@@ -1139,14 +1486,16 @@ async function cobaBiometrik(targetHasil: HTMLElement | null): Promise<void> {
 
 const TAB_DEF: { id: TabId; label: string }[] = [
   { id: "kantor", label: "Kantor" },
+  { id: "statistik", label: "Statistik" },
   { id: "skill", label: "Skill" },
   { id: "template", label: "Template" },
   { id: "api", label: "API" },
   { id: "keamanan", label: "Keamanan" },
 ];
 
-function renderIsi(): void {
+function renderIsi(jagaGulir = false): void {
   if (!isiEl || !panelEl) return;
+  const gulirSebelum = jagaGulir ? isiEl.scrollTop : 0;
   const snap = snapshot();
   panelEl.querySelectorAll<HTMLElement>("[data-tab]").forEach((tombol) => {
     const aktif = tombol.dataset.tab === tabAktif;
@@ -1156,14 +1505,16 @@ function renderIsi(): void {
   isiEl.innerHTML =
     tabAktif === "kantor"
       ? renderKantor(snap)
-      : tabAktif === "skill"
+      : tabAktif === "statistik"
+        ? renderStatistik(snap)
+        : tabAktif === "skill"
         ? renderSkill(snap)
         : tabAktif === "template"
           ? renderTemplate(snap)
           : tabAktif === "api"
             ? renderApi()
             : renderKeamanan(snap);
-  isiEl.scrollTop = 0;
+  isiEl.scrollTop = gulirSebelum;
   if (tabAktif === "keamanan") void segarkanStatusPin();
 }
 
@@ -1194,6 +1545,9 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
     toast("Data dimuat ulang dari aplikasi.");
     return;
   }
+  if (aksi === "ip-perangkat") { void cekIpPerangkat(); return; }
+  if (aksi === "ip-akun") { void cekIpAkun(tombol.dataset.kunci || ""); return; }
+  if (aksi === "onboarding-buka") { bukaOnboarding(); return; }
 
   /* --- Kantor: papan tugas --- */
   if (aksi === "tugas-tambah") {
@@ -1691,6 +2045,14 @@ function tanganiUbah(target: HTMLElement): void {
     toast(aktif ? "Kunci saat mulai aktif (berlaku bila PIN terpasang)." : "Kunci saat mulai dimatikan.");
     return;
   }
+  if (target.id === "f2-jaga-slot") {
+    const aktif = (target as HTMLInputElement).checked;
+    lsSetBool(LS_JAGA_SLOT, aktif);
+    void terapkanJagaSlot();
+    toast(aktif ? "Mode jaga slot menyala selama aplikasi berjalan." : "Mode jaga slot dimatikan.");
+    renderIsi(true);
+    return;
+  }
   if (target.id === "f2-mode-lancar") {
     const aktif = (target as HTMLInputElement).checked;
     lsSetBool(LS.modeLancar, aktif);
@@ -1846,4 +2208,9 @@ export function initFase2(depsMasuk: {
   });
 
   void pasangLayarKunciBilaPerlu();
+  if (lsBool(LS_JAGA_SLOT)) void terapkanJagaSlot();
+  if (!lsBool(LS_ONBOARDING)) {
+    // Beri layar utama kesempatan tampil dulu; panduan tidak mengunci apa pun.
+    window.setTimeout(() => { if (!document.getElementById("sumo-fase2-lock")) bukaOnboarding(); }, 1200);
+  }
 }

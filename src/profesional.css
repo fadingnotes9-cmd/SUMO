@@ -501,3 +501,148 @@
   font-size: 11px;
   padding: 2px 8px;
 }
+
+/* ============ Perbaikan bukti screenshot Bagus 20:06-20:07 ============
+   Tiga cacat kelas "jangan asal":
+   1. Kartu Kontak Google/Claude raksasa kosong: avatar inisial 30
+      tidak sebanding kartu, nama 13, ikon aksi baris sendiri 44
+      melayang dengan ruang kosong. Kartu kini ringkas mengikuti
+      isi: avatar 44 sama dengan daftar pesan, nama 15, sub 13,
+      ikon aksi visual 36 (sentuh 44) rapat di kanan bawah meta.
+   2. Gelembung error "Terblokir": kotak error flex baris dengan
+      tiga tombol tak menyusut menekan teks jadi kolom sempit
+      satu-dua kata per baris. Kini teks selebar gelembung mengalir
+      normal, tombol membungkus di bawah teks.
+   3. FAB Kantor menimpa isi: FAB 44 (bukan 56) dan daftar/pesan
+      diberi ruang gulir bawah 96 agar baris terakhir bisa digulir
+      bebas dari FAB. */
+.wx-mobile .qq-section-body {
+  padding: 8px 12px;
+  gap: 8px;
+}
+.mobile-shell .account-row {
+  padding: 12px 16px;
+  gap: 8px;
+  border-radius: 16px;
+}
+.mobile-shell .account-header {
+  align-items: flex-start;
+  gap: 12px;
+}
+.mobile-shell .avatar-wrap,
+.mobile-shell .avatar {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.mobile-shell .account-alias {
+  font-size: 15px;
+  font-weight: 600;
+}
+.mobile-shell .account-sub {
+  font-size: 13px;
+  margin-top: 4px;
+  gap: 8px;
+}
+.mobile-shell .account-chip-row {
+  margin-top: 4px;
+  gap: 4px;
+}
+.mobile-shell .account-header > .row-ops {
+  margin-top: 0;
+  gap: 4px;
+  align-items: center;
+}
+.mobile-shell .account-header > .row-ops .action-icon-btn,
+.mobile-shell .account-header > .row-ops .mob-drag-handle {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+}
+.mobile-shell .account-header > .row-ops .action-icon-btn::after,
+.mobile-shell .account-header > .row-ops .mob-drag-handle::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.mobile-shell .account-header > .row-ops .reorder-stack {
+  width: 36px;
+  height: 36px;
+}
+.mobile-shell .account-header > .row-ops .reorder-btn {
+  min-height: 18px;
+  height: 18px;
+}
+.quota-plan-label,
+.quota-val {
+  font-size: 12px;
+}
+.quota-compact-main {
+  gap: 8px;
+}
+
+/* Gelembung error/otorisasi: teks penuh, tombol di bawahnya. */
+.group-auth-card,
+.group-error-box {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.group-auth-card > span,
+.group-error-box > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.group-error-ops,
+.direct-error-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.group-error-ops .mini-btn,
+.direct-error-inline-actions .btn {
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+/* Ruang gulir bebas FAB. */
+.mobile-shell .wx-chat-list,
+.mobile-shell .wx-contact-list,
+.wx-mobile .qq-group-list {
+  padding-bottom: 96px;
+}
+.mobile-shell .group-messages {
+  padding-bottom: 96px;
+}
+/* Kartu tanpa panel kuota (Google/Claude): ikon aksi menempati ruang
+   kosong kanan bawah kartu, bukan baris sendiri yang menambah tinggi.
+   Kartu berpanel kuota (Muse) tetap alur normal agar tidak menimpa
+   panelnya. */
+.mobile-shell .account-row {
+  position: relative;
+}
+.mobile-shell .account-row:not(:has(> div[data-monitor-token])) .account-header > .row-ops {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  flex: none;
+  width: auto;
+}
+.mobile-shell .account-row:not(:has(> div[data-monitor-token])) .account-sub {
+  max-width: calc(100% - 124px);
+}
+.mobile-shell .account-row:not(:has(> div[data-monitor-token])) .account-alias-row {
+  padding-right: 124px;
+}

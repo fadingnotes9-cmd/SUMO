@@ -975,6 +975,7 @@ body,
 }
 
 .mini-quota-track {
+  display: inline-block;
   width: 42px;
   min-width: 42px;
   height: 4px;
@@ -984,6 +985,7 @@ body,
 }
 
 .mini-quota-fill {
+  display: block;
   height: 100%;
   border-radius: 999px;
   background: var(--primary);
@@ -12319,3 +12321,108 @@ html.f2-mode-lancar .account-row:active {
 .mobile-shell .account-header > .row-ops .reorder-btn {
   min-height: 22px;
 }
+
+/* SUMO 0.5.3 — lebar bilah persen lewat atribut data, bukan inline style.
+   Inline style width tidak berlaku di WebView perangkat (CSP Tauri),
+   sehingga semua bilah tampak penuh. Nilai = persen TERPAKAI. */
+[data-bar-pct="0"] { width: 0%; }
+[data-bar-pct="1"] { width: 1%; }
+[data-bar-pct="2"] { width: 2%; }
+[data-bar-pct="3"] { width: 3%; }
+[data-bar-pct="4"] { width: 4%; }
+[data-bar-pct="5"] { width: 5%; }
+[data-bar-pct="6"] { width: 6%; }
+[data-bar-pct="7"] { width: 7%; }
+[data-bar-pct="8"] { width: 8%; }
+[data-bar-pct="9"] { width: 9%; }
+[data-bar-pct="10"] { width: 10%; }
+[data-bar-pct="11"] { width: 11%; }
+[data-bar-pct="12"] { width: 12%; }
+[data-bar-pct="13"] { width: 13%; }
+[data-bar-pct="14"] { width: 14%; }
+[data-bar-pct="15"] { width: 15%; }
+[data-bar-pct="16"] { width: 16%; }
+[data-bar-pct="17"] { width: 17%; }
+[data-bar-pct="18"] { width: 18%; }
+[data-bar-pct="19"] { width: 19%; }
+[data-bar-pct="20"] { width: 20%; }
+[data-bar-pct="21"] { width: 21%; }
+[data-bar-pct="22"] { width: 22%; }
+[data-bar-pct="23"] { width: 23%; }
+[data-bar-pct="24"] { width: 24%; }
+[data-bar-pct="25"] { width: 25%; }
+[data-bar-pct="26"] { width: 26%; }
+[data-bar-pct="27"] { width: 27%; }
+[data-bar-pct="28"] { width: 28%; }
+[data-bar-pct="29"] { width: 29%; }
+[data-bar-pct="30"] { width: 30%; }
+[data-bar-pct="31"] { width: 31%; }
+[data-bar-pct="32"] { width: 32%; }
+[data-bar-pct="33"] { width: 33%; }
+[data-bar-pct="34"] { width: 34%; }
+[data-bar-pct="35"] { width: 35%; }
+[data-bar-pct="36"] { width: 36%; }
+[data-bar-pct="37"] { width: 37%; }
+[data-bar-pct="38"] { width: 38%; }
+[data-bar-pct="39"] { width: 39%; }
+[data-bar-pct="40"] { width: 40%; }
+[data-bar-pct="41"] { width: 41%; }
+[data-bar-pct="42"] { width: 42%; }
+[data-bar-pct="43"] { width: 43%; }
+[data-bar-pct="44"] { width: 44%; }
+[data-bar-pct="45"] { width: 45%; }
+[data-bar-pct="46"] { width: 46%; }
+[data-bar-pct="47"] { width: 47%; }
+[data-bar-pct="48"] { width: 48%; }
+[data-bar-pct="49"] { width: 49%; }
+[data-bar-pct="50"] { width: 50%; }
+[data-bar-pct="51"] { width: 51%; }
+[data-bar-pct="52"] { width: 52%; }
+[data-bar-pct="53"] { width: 53%; }
+[data-bar-pct="54"] { width: 54%; }
+[data-bar-pct="55"] { width: 55%; }
+[data-bar-pct="56"] { width: 56%; }
+[data-bar-pct="57"] { width: 57%; }
+[data-bar-pct="58"] { width: 58%; }
+[data-bar-pct="59"] { width: 59%; }
+[data-bar-pct="60"] { width: 60%; }
+[data-bar-pct="61"] { width: 61%; }
+[data-bar-pct="62"] { width: 62%; }
+[data-bar-pct="63"] { width: 63%; }
+[data-bar-pct="64"] { width: 64%; }
+[data-bar-pct="65"] { width: 65%; }
+[data-bar-pct="66"] { width: 66%; }
+[data-bar-pct="67"] { width: 67%; }
+[data-bar-pct="68"] { width: 68%; }
+[data-bar-pct="69"] { width: 69%; }
+[data-bar-pct="70"] { width: 70%; }
+[data-bar-pct="71"] { width: 71%; }
+[data-bar-pct="72"] { width: 72%; }
+[data-bar-pct="73"] { width: 73%; }
+[data-bar-pct="74"] { width: 74%; }
+[data-bar-pct="75"] { width: 75%; }
+[data-bar-pct="76"] { width: 76%; }
+[data-bar-pct="77"] { width: 77%; }
+[data-bar-pct="78"] { width: 78%; }
+[data-bar-pct="79"] { width: 79%; }
+[data-bar-pct="80"] { width: 80%; }
+[data-bar-pct="81"] { width: 81%; }
+[data-bar-pct="82"] { width: 82%; }
+[data-bar-pct="83"] { width: 83%; }
+[data-bar-pct="84"] { width: 84%; }
+[data-bar-pct="85"] { width: 85%; }
+[data-bar-pct="86"] { width: 86%; }
+[data-bar-pct="87"] { width: 87%; }
+[data-bar-pct="88"] { width: 88%; }
+[data-bar-pct="89"] { width: 89%; }
+[data-bar-pct="90"] { width: 90%; }
+[data-bar-pct="91"] { width: 91%; }
+[data-bar-pct="92"] { width: 92%; }
+[data-bar-pct="93"] { width: 93%; }
+[data-bar-pct="94"] { width: 94%; }
+[data-bar-pct="95"] { width: 95%; }
+[data-bar-pct="96"] { width: 96%; }
+[data-bar-pct="97"] { width: 97%; }
+[data-bar-pct="98"] { width: 98%; }
+[data-bar-pct="99"] { width: 99%; }
+[data-bar-pct="100"] { width: 100%; }

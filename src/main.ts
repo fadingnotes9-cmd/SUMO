@@ -2800,7 +2800,7 @@ function buildSidebarQuotaSummary(
     const parsedMain = tBackend(splitQuotaValue(d.planValue).main || acc.quotaText || "");
     const pct =
       typeof acc.quotaPercent === "number"
-        ? Math.max(0, Math.min(100, acc.quotaPercent))
+        ? Math.max(0, Math.min(100, 100 - acc.quotaPercent))
         : null;
     return {
       tone,
@@ -2834,7 +2834,7 @@ function renderSidebarQuotaStrip(acc: AccountRecord, summary: SidebarQuotaSummar
   if (!summary) return "";
   const barHtml =
     summary.barPct !== null
-      ? `<span class="wx-quota-bar ${summary.tone}"><i style="width:${summary.barPct}%"></i></span>`
+      ? `<span class="wx-quota-bar ${summary.tone}"><i data-bar-pct="${Math.round(Math.max(0, Math.min(100, summary.barPct)))}"></i></span>`
       : "";
   const resetHtml = summary.resetText
     ? `<span class="wx-quota-reset">${escapeHtml(summary.resetText)}</span>`
@@ -5168,7 +5168,7 @@ function renderQuotaDetailPanel(
       : null;
   const barHtml =
     clamped !== null
-      ? `<div class="quota-bar-track ${status}"><div class="quota-bar-fill ${status} ${clamped > 0 ? "has-fill" : ""}" style="width:${clamped}%"></div></div>`
+      ? `<div class="quota-bar-track ${status}"><div class="quota-bar-fill ${status} ${clamped > 0 ? "has-fill" : ""}" data-bar-pct="${Math.round(clamped)}"></div></div>`
       : `<div class="quota-compact-spacer"></div>`;
 
   const rawReset = tBackend(detail.planSubtext ?? "");
@@ -5853,7 +5853,7 @@ function renderUpdateModal(): string {
   if (showProgress) {
     lastRenderedUpdateStage = prog.stage;
     const isIndeterminate = prog.percent === null;
-    const widthStyle = isIndeterminate ? "" : `style="width:${Math.max(0, Math.min(100, prog.percent!))}%"`;
+    const widthStyle = isIndeterminate ? "" : `data-bar-pct="${Math.round(Math.max(0, Math.min(100, prog.percent!)))}"`;
     bodyHtml += `
       <div class="update-progress-wrap">
         <div class="update-progress-meta">
@@ -8770,7 +8770,7 @@ function renderAccountRowHtml(
         : "account-sub";
     const barHtml =
       typeof acc.quotaPercent === "number"
-        ? `<span class="mini-quota-track"><span class="mini-quota-fill ${isEmpty ? "empty" : isLow ? "low" : ""}" style="width:${Math.max(0, Math.min(100, acc.quotaPercent))}%"></span></span>`
+        ? `<span class="mini-quota-track"><span class="mini-quota-fill ${isEmpty ? "empty" : isLow ? "low" : ""}" data-bar-pct="${Math.round(Math.max(0, Math.min(100, 100 - acc.quotaPercent)))}"></span></span>`
         : "";
     compactSubHtml = `<div class="${subClass}">${barHtml}<span class="quota-label-text">${escapeHtml(quotaLabel)}</span></div>`;
   }

@@ -140,7 +140,7 @@ function bagianKuota(
       </div>
       ${
         persen !== null
-          ? `<div class="sumo-monitor-rel" role="progressbar" aria-valuenow="${persen}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(judul)} terpakai ${persen} persen"><span class="sumo-monitor-isi${nada}" style="width:${persen}%"></span></div>`
+          ? `<div class="sumo-monitor-rel" role="progressbar" aria-valuenow="${persen}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(judul)} terpakai ${persen} persen"><span class="sumo-monitor-isi${nada}" data-bar-pct="${persen}"></span></div>`
           : ""
       }
       ${nilai ? `<div class="sumo-monitor-nilai">${esc(nilai)}</div>` : ""}

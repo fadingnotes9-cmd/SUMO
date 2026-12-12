@@ -596,6 +596,7 @@ function renderKantor(snap: any): string {
                  ${m?.stageLabel ? `<span class="f2-lencana">${esc(m.stageLabel)}</span>` : ""}
                </div>
                <div class="f2-butir-isi">${esc(potong(String(m?.content ?? ""), 400))}</div>
+               <div class="f2-tugas-aksi"><button type="button" class="f2-tombol-kecil" data-aksi="tugas-dari-perintah" data-judul="${esc(potong(String(m?.content ?? "").replace(/\s+/g, " ").trim(), 120))}">Jadikan tugas (masuk Jalan)</button></div>
              </li>`,
            )
            .join("")}</ul>`
@@ -617,8 +618,10 @@ function renderKantor(snap: any): string {
         ${isi.length ? isi.map((t) => `<div class="f2-tugas">
             <div class="f2-tugas-judul">${esc(t.judul)}</div>
             <div class="f2-tugas-aksi">
-              ${k.id !== "belum" ? `<button type="button" class="f2-tombol-kecil" data-aksi="tugas-kiri" data-id="${esc(t.id)}" aria-label="Pindah ke kolom sebelumnya">←</button>` : ""}
-              ${k.id !== "selesai" ? `<button type="button" class="f2-tombol-kecil" data-aksi="tugas-kanan" data-id="${esc(t.id)}" aria-label="Pindah ke kolom berikutnya">→</button>` : ""}
+              ${k.id === "jalan" ? `<button type="button" class="f2-tombol-kecil" data-aksi="tugas-kiri" data-id="${esc(t.id)}">← Belum</button>` : ""}
+              ${k.id === "selesai" ? `<button type="button" class="f2-tombol-kecil" data-aksi="tugas-kiri" data-id="${esc(t.id)}">← Jalan</button>` : ""}
+              ${k.id === "belum" ? `<button type="button" class="f2-tombol-kecil f2-tombol-utama" data-aksi="tugas-kanan" data-id="${esc(t.id)}">Mulai →</button>` : ""}
+              ${k.id === "jalan" ? `<button type="button" class="f2-tombol-kecil f2-tombol-utama" data-aksi="tugas-kanan" data-id="${esc(t.id)}">Selesai ✓</button>` : ""}
               <button type="button" class="f2-tombol-kecil f2-tombol-bahaya" data-aksi="tugas-hapus" data-id="${esc(t.id)}">Hapus</button>
             </div>
           </div>`).join("") : `<p class="f2-kosong">Kosong</p>`}
@@ -645,6 +648,7 @@ function renderKantor(snap: any): string {
   </section>
   <section class="f2-bagian">
     <h3 class="f2-judul-bagian">Papan tugas</h3>
+    <p class="f2-catatan">Papan manual untuk mencatat pekerjaan kantor — tugas tidak bergerak sendiri. Ketuk <strong>Mulai</strong> untuk memindah Belum → Jalan, lalu <strong>Selesai</strong> bila beres. Perintah mandor di bawah bisa dijadikan tugas yang langsung masuk Jalan.</p>
     <div class="f2-baris">
       <input id="f2-tugas-baru" class="f2-input f2-tumbuh" type="text" placeholder="Tugas baru, mis. Riset ide episode besok" maxlength="200">
       <button type="button" class="f2-tombol f2-tombol-utama" data-aksi="tugas-tambah">Tambah</button>
@@ -1199,6 +1203,19 @@ async function tanganiKlik(aksi: string, tombol: HTMLElement): Promise<void> {
     tugas.unshift({ id: uid(), judul, kolom: "belum", dibuatMs: Date.now() });
     lsTulis(LS.tugas, tugas);
     renderIsi();
+    return;
+  }
+  if (aksi === "tugas-dari-perintah") {
+    const judul = String(tombol.dataset.judul || "").trim();
+    if (!judul) return toast("Perintah ini kosong, tidak bisa dijadikan tugas.");
+    const tugas = lsBaca<Tugas[]>(LS.tugas, []);
+    if (tugas.some((t) => t.judul === judul && t.kolom !== "selesai")) {
+      return toast("Tugas dari perintah ini sudah ada di papan.");
+    }
+    tugas.unshift({ id: uid(), judul, kolom: "jalan", dibuatMs: Date.now() });
+    lsTulis(LS.tugas, tugas);
+    renderIsi();
+    toast("Tugas ditambahkan ke kolom Jalan.");
     return;
   }
   if (aksi === "tugas-kiri" || aksi === "tugas-kanan" || aksi === "tugas-hapus") {

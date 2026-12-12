@@ -1622,3 +1622,166 @@ html.f2-mode-lancar .f2-kunci-kartu {
   padding: 8px 0 10px;
 }
 
+
+/* ---------- 0.4.3: panel bawah grup ramping ----------
+   Keluhan Bagus 12 Des 2026 08:18 WIB: baris mode + anggota +
+   composer sangat besar (±1/4 layar), tombol Kantor menimpa
+   gelembung pesan terakhir. Perbaikan: mode + anggota digabung
+   SATU baris geser horizontal (pembungkus .group-control-scroll
+   di main.ts, dua baris lama display:contents), chip visual 36px
+   dengan area sentuh 44px lewat ::after, ikon composer 36px,
+   kotak pesan satu baris tumbuh seperlunya (maks 96px), FAB
+   lebih kecil dan pesan terakhir diberi ruang gulir di bawah. */
+@media (max-width: 767px) {
+  .mobile-shell .group-composer {
+    gap: 4px;
+    padding: 6px 8px max(env(safe-area-inset-bottom, 0px), 8px);
+  }
+
+  .mobile-shell .group-control-scroll {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 0 2px;
+  }
+
+  .mobile-shell .group-control-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mobile-shell .group-control-scroll > .group-workflow-bar,
+  .mobile-shell .group-control-scroll > .group-target-chips.grouped {
+    display: contents;
+  }
+
+  .mobile-shell .workflow-mode-group,
+  .mobile-shell .workflow-hops-group,
+  .mobile-shell .target-category-group,
+  .mobile-shell .target-category-items {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+    gap: 4px;
+  }
+
+  .mobile-shell .target-category-group {
+    padding: 2px 4px;
+    border-radius: 999px;
+  }
+
+  .mobile-shell .workflow-label {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .mobile-shell .workflow-mode-btn,
+  .mobile-shell .workflow-hop-btn,
+  .mobile-shell .group-target-chip {
+    position: relative;
+    min-height: 36px;
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* Area sentuh 44px tanpa membuat chip terlihat besar. */
+  .mobile-shell .workflow-mode-btn::after,
+  .mobile-shell .workflow-hop-btn::after,
+  .mobile-shell .group-target-chip::after,
+  .mobile-shell .direct-attach-btn::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+
+  .mobile-shell .workflow-commander-select {
+    height: 36px;
+    max-width: 180px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .mobile-shell .target-category-badge {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    flex-shrink: 0;
+  }
+
+  .mobile-shell .workflow-hark-hint {
+    font-size: 11px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .mobile-shell .group-input-row {
+    gap: 4px;
+    align-items: flex-end;
+    min-height: 44px;
+  }
+
+  .mobile-shell .direct-attach-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    margin-bottom: 4px;
+    padding: 0;
+    font-size: 18px;
+  }
+
+  .mobile-shell .direct-attach-btn svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .mobile-shell .composer-input-box {
+    min-height: 44px;
+    border-radius: 22px;
+  }
+
+  .mobile-shell .composer-input-box .group-chat-input {
+    min-height: 42px;
+    max-height: 96px;
+    line-height: 20px;
+    padding: 10px 12px;
+    font-size: 14.5px;
+  }
+
+  .mobile-shell .group-send-btn {
+    position: relative;
+    height: 40px;
+    min-height: 40px;
+    margin-bottom: 2px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 13.5px;
+  }
+
+  /* FAB Kantor: lebih kecil, di atas composer ramping, dan area
+     pesan diberi ruang bawah agar gelembung terakhir bisa digulir
+     bebas dari FAB. */
+  #sumo-fase2-fab,
+  .f2-fab {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 118px);
+    min-height: 40px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .mobile-shell .group-messages {
+    padding-bottom: 72px;
+  }
+}

@@ -14,6 +14,16 @@ import {
   labelStatusSlot,
 } from "./avatar";
 import { bukaMonitorToken, type DataMonitorToken } from "./monitor";
+import {
+  bangunIndeksGrup,
+  barSaringanGrupHtml,
+  cocokIsiGrup,
+  initSaringGrup,
+  labelGrupHtml,
+  sembunyikanPesanGrup,
+  tandaiPesanGrup,
+  type IndeksGrup,
+} from "./saring-grup";
 
 function localizeProviderName(prov: Pick<ProviderInfo, "name"> | null | undefined): string {
   const raw = prov?.name ?? "";
@@ -1204,6 +1214,49 @@ function clearUnreadForActiveSelection(state: ManagerSnapshot | null): boolean {
 function renderUnreadBadgeHtml(count: number, cls = "wx-unread-badge"): string {
   if (count <= 0) return "";
   return `<span class="${cls}">${count > 99 ? "99+" : count}</span>`;
+}
+
+/* SUMO 0.6.2 — saringan pesan grup di tab pribadi (lihat saring-grup.ts).
+ * Indeks asal-grup di-cache per bentuk transkrip agar render streaming
+ * tidak meng-hash ulang semua pesan grup tiap frame. */
+let cacheIndeksGrup: { kunci: string; indeks: IndeksGrup } | null = null;
+
+function indeksGrupDari(state: ManagerSnapshot): IndeksGrup {
+  const kunci = state.groupChats
+    .map((g) => {
+      const terakhir = g.messages[g.messages.length - 1];
+      return `${g.id}:${g.messages.length}:${terakhir ? `${terakhir.id}:${terakhir.content.length}` : "-"}`;
+    })
+    .join("|");
+  if (cacheIndeksGrup && cacheIndeksGrup.kunci === kunci) {
+    return cacheIndeksGrup.indeks;
+  }
+  const indeks = bangunIndeksGrup(state.groupChats);
+  cacheIndeksGrup = { kunci, indeks };
+  return indeks;
+}
+
+/* Pesan terakhir yang terlihat di pratinjau daftar pribadi: bila saringan
+ * menyala, pesan grup dilewati; bila mati, pesan terakhir apa adanya
+ * beserta tanda asal grupnya untuk label "Grup". */
+function pesanTerakhirTerlihat(
+  state: ManagerSnapshot,
+  providerId: string,
+  uuid: string,
+  messages: GroupChatMessage[] | undefined
+): { msg: GroupChatMessage | undefined; grup: boolean; jumlahGrup: number } {
+  const daftar = messages ?? [];
+  if (daftar.length === 0) return { msg: undefined, grup: false, jumlahGrup: 0 };
+  const tanda = tandaiPesanGrup(daftar, `${providerId}:${uuid}`, indeksGrupDari(state));
+  const jumlahGrup = tanda.filter(Boolean).length;
+  if (sembunyikanPesanGrup()) {
+    for (let i = daftar.length - 1; i >= 0; i--) {
+      if (!tanda[i]) return { msg: daftar[i], grup: false, jumlahGrup };
+    }
+    return { msg: undefined, grup: false, jumlahGrup };
+  }
+  const i = daftar.length - 1;
+  return { msg: daftar[i], grup: tanda[i], jumlahGrup };
 }
 
 let cueStageBusy = false;
@@ -3479,7 +3532,8 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
     const prov = providerMap.get(acc.providerId);
     if (!prov || !prov.enabled) continue;
     const directChat = directChatMap.get(`${acc.providerId}:${acc.uuid}`);
-    const lastDirect = directChat?.messages[directChat.messages.length - 1];
+    const terlihatDesktop = pesanTerakhirTerlihat(state, acc.providerId, acc.uuid, directChat?.messages);
+    const lastDirect = terlihatDesktop.msg;
     const pageError = findAccountPageError(state, acc);
     const quotaState = resolveQuotaState(acc);
     if (
@@ -3539,6 +3593,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
+              ${terlihatDesktop.grup ? labelGrupHtml() : ""}
               <span class="wx-chat-preview ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
               <span class="wx-chat-sub-ops">
                 <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
@@ -3564,7 +3619,8 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
       continue;
     }
     const directChat = directChatMap.get(`${pid}:${ext.id}`);
-    const lastDirect = directChat?.messages[directChat.messages.length - 1];
+    const terlihatExtDesktop = pesanTerakhirTerlihat(state, pid, ext.id, directChat?.messages);
+    const lastDirect = terlihatExtDesktop.msg;
     const active =
       viewMode === "provider" &&
       state.activeAccount?.providerId === pid &&
@@ -3599,6 +3655,7 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
+              ${terlihatExtDesktop.grup ? labelGrupHtml() : ""}
               <span class="wx-chat-preview">${escapeHtml(preview)}</span>
               <button class="wx-pin-btn ${pinned ? "pinned" : ""}" data-desktop-pin-id="${escapeHtml(id)}" title="${pinned ? t("取消置顶") : t("置顶会话")}" type="button">${pinned ? t("已置顶") : t("置顶")}</button>
             </div>
@@ -3669,7 +3726,14 @@ function renderDesktopChatsTab(state: ManagerSnapshot, query: string): string {
     `;
   }
 
-  return `<div class="wx-chat-list">${entries.map((e) => e.html).join("")}${hitsHtml}</div>`;
+  const jumlahGrupDesktop = (state.cueDirectChats ?? []).reduce(
+    (total, dc) =>
+      total +
+      pesanTerakhirTerlihat(state, dc.providerId ?? "cue", dc.accountUuid, dc.messages)
+        .jumlahGrup,
+    0
+  );
+  return `${barSaringanGrupHtml(jumlahGrupDesktop)}<div class="wx-chat-list">${entries.map((e) => e.html).join("")}${hitsHtml}</div>`;
 }
 
 function renderDesktopContactsTab(
@@ -8997,7 +9061,8 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
       continue;
     }
     const directChat = directChatMap.get(`${acc.providerId}:${acc.uuid}`);
-    const lastMsg = directChat?.messages[directChat.messages.length - 1];
+    const terlihatMob = pesanTerakhirTerlihat(state, acc.providerId, acc.uuid, directChat?.messages);
+    const lastMsg = terlihatMob.msg;
     const active = viewMode === "provider" && isSameKey(state.activeAccount, acc);
     const switching = isSameKey(effectiveSwitchingKey(state), acc);
     const lightweight = usesNativeDirectStage(acc);
@@ -9049,6 +9114,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
+              ${terlihatMob.grup ? labelGrupHtml() : ""}
               <span class="wx-chat-preview ${presence.state === "limited" ? "limited" : isAlertSub ? "warn" : ""}">${escapeHtml(preview)}</span>
               ${
                 presence.state === "offline"
@@ -9077,7 +9143,8 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
       continue;
     }
     const directChat = directChatMap.get(`${pid}:${ext.id}`);
-    const lastMsg = directChat?.messages[directChat.messages.length - 1];
+    const terlihatExtMob = pesanTerakhirTerlihat(state, pid, ext.id, directChat?.messages);
+    const lastMsg = terlihatExtMob.msg;
     const preview = lastMsg
       ? lastMsg.role === "user"
         ? t("我: {0}", lastMsg.content)
@@ -9104,6 +9171,7 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
               ${timeText ? `<span class="wx-chat-time">${escapeHtml(timeText)}</span>` : ""}
             </div>
             <div class="wx-chat-sub">
+              ${terlihatExtMob.grup ? labelGrupHtml() : ""}
               <span class="wx-chat-preview">${escapeHtml(preview)}</span>
             </div>
           </div>
@@ -9189,6 +9257,15 @@ function renderMobileMessagesTab(state: ManagerSnapshot): string {
     </div>
     ${renderChatPlatformFilterBar(state, "mobile")}
     ${conflictsHtml}
+    ${barSaringanGrupHtml(
+      (state.cueDirectChats ?? []).reduce(
+        (total, dc) =>
+          total +
+          pesanTerakhirTerlihat(state, dc.providerId ?? "cue", dc.accountUuid, dc.messages)
+            .jumlahGrup,
+        0
+      )
+    )}
     <div class="mobile-im-scroll">${bodyHtml}</div>
   `;
 }
@@ -9829,13 +9906,25 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
   );
   const allMessages = directChat?.messages ?? [];
   const q = directSearchQuery.trim().toLowerCase();
-  const messages = q
-    ? allMessages.filter(
-        (m) =>
-          m.content.toLowerCase().includes(q) ||
-          (m.senderName ?? "").toLowerCase().includes(q)
-      )
-    : allMessages;
+  /* SUMO 0.6.2: tandai pesan asal grup; saklar menyala = disembunyikan
+   * dari tab pribadi, mati = ditampilkan berlabel "Grup". */
+  const tandaGrupDirect = tandaiPesanGrup(
+    allMessages,
+    `${cfg.providerId}:${cfg.uuid}`,
+    indeksGrupDari(state)
+  );
+  const jumlahGrupDirect = tandaGrupDirect.filter(Boolean).length;
+  const sembunyiGrupDirect = sembunyikanPesanGrup();
+  const messages = allMessages
+    .map((m, i) => ({ msg: m, grup: tandaGrupDirect[i] }))
+    .filter(({ msg: m, grup }) => {
+      if (sembunyiGrupDirect && grup) return false;
+      if (!q) return true;
+      return (
+        m.content.toLowerCase().includes(q) ||
+        (m.senderName ?? "").toLowerCase().includes(q)
+      );
+    });
   const draftKey = `${cfg.providerId}:${cfg.uuid}`;
   const draftVal = cueDirectDrafts[draftKey] ?? "";
   const attached = directAttachedFiles[draftKey] ?? [];
@@ -9854,14 +9943,21 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
         </div>
       `
       : messages.length === 0
-        ? `
+        ? sembunyiGrupDirect && jumlahGrupDirect > 0 && !q
+          ? `
+          <div class="group-empty-chat">
+            <div class="group-empty-title">Chat pribadi bersih</div>
+            <div class="group-empty-desc">Semua pesan di sini berasal dari grup kantor dan sedang disembunyikan. Chat grupnya tetap ada di tab grup.</div>
+          </div>
+        `
+          : `
           <div class="group-empty-chat">
             <div class="group-empty-title">${tHtml("未找到匹配消息")}</div>
             <div class="group-empty-desc">${tHtml("关键词「{0}」无命中结果。", escapeHtml(directSearchQuery))}</div>
           </div>
         `
         : messages
-            .map((msg) => {
+            .map(({ msg, grup: msgGrup }) => {
               const showTimeDivider = shouldShowChatTimeDivider(prevDirectMsgMs, msg.createdAtMs);
               prevDirectMsgMs = msg.createdAtMs;
               const timeDividerHtml = showTimeDivider
@@ -9874,6 +9970,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
                   ${timeDividerHtml}
                   <div class="group-msg user" data-msg-id="${escapeHtml(msg.id)}">
                     <div class="group-msg-user-col">
+                      ${msgGrup ? `<div>${labelGrupHtml()}</div>` : ""}
                       <div class="group-bubble user">
                         ${userMediaHtml}
                         ${msg.content.trim() ? `<div class="group-msg-text md-rendered">${renderMessageTextWithMentions(msg.content, [])}</div>` : ""}
@@ -9953,6 +10050,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
                 : "";
               const metaParts = [
                 !isMobile ? `<span class="group-msg-name">${escapeHtml(cfg.displayName)}</span>` : "",
+                msgGrup ? labelGrupHtml() : "",
                 statusPill,
                 cancelBtnHtml,
               ]
@@ -10075,6 +10173,7 @@ function renderDirectChatShell(state: ManagerSnapshot, cfg: DirectShellConfig): 
   return `
     <${wrapTag} class="${wrapClass}" data-direct-provider="${escapeHtml(cfg.providerId)}" data-cue-uuid="${escapeHtml(cfg.uuid)}">
       ${headerHtml}
+      ${jumlahGrupDirect > 0 ? barSaringanGrupHtml(jumlahGrupDirect) : ""}
       ${cfg.cueAgentBarHtml ?? ""}
       ${
         directSearchOpen
@@ -20690,6 +20789,8 @@ async function bootstrap(): Promise<void> {
       if (snapshot) render();
     },
   });
+  // SUMO 0.6.2: saklar saringan pesan grup di tab pribadi.
+  initSaringGrup(() => rerenderPreservingScroll());
   // SUMO Fase 2: panel Kantor dimuat malas agar cold start tetap ringan.
   void import("./fase2")
     .then((m) => m.initFase2({ invoke, getSnapshot: () => snapshot }))
@@ -20881,8 +20982,18 @@ async function bootstrap(): Promise<void> {
           incrementUnreadForTarget(unreadKeyForGroup(p.groupId));
           rerenderPreservingScroll();
         } else if (p.kind === "direct" && p.providerId && p.accountUuid) {
-          incrementUnreadForTarget(unreadKeyForAccount(p.providerId, p.accountUuid));
-          rerenderPreservingScroll();
+          const asalGrup =
+            sembunyikanPesanGrup() &&
+            snapshot !== null &&
+            cocokIsiGrup(
+              p.body ?? "",
+              `${p.providerId}:${p.accountUuid}`,
+              indeksGrupDari(snapshot)
+            );
+          if (!asalGrup) {
+            incrementUnreadForTarget(unreadKeyForAccount(p.providerId, p.accountUuid));
+            rerenderPreservingScroll();
+          }
         }
       }
     }

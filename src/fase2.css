@@ -1813,3 +1813,33 @@ html.f2-mode-lancar .f2-kunci-kartu {
     padding-bottom: 88px;
   }
 }
+
+/* ---------- 0.5.2: kepala panel + tab satu blok sticky ----------
+   Keluhan Bagus 12 Des 14:33-14:34: baris tab terpotong tertutup
+   kepala saat digulir, sisa kartu terlihat di atas judul. Tab kini
+   di dalam .f2-panel-kepala (fase2.ts); kepala menempel dari tepi
+   atas layar (top:0, padding safe-area di dalam kepala) dan latar
+   pekat diperlebar menutup celah samping, jadi tidak ada isi yang
+   bocor di atas/di samping judul dan tab tidak pernah terpotong. */
+#sumo-fase2-panel {
+  padding-top: 0;
+}
+#sumo-fase2-panel .f2-panel-kepala {
+  top: 0;
+  margin: 0 auto 14px;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 0 10px;
+  row-gap: 10px;
+}
+#sumo-fase2-panel .f2-panel-kepala::before {
+  left: -100vw;
+  right: -100vw;
+  top: 0;
+  bottom: 0;
+  height: auto;
+  z-index: -1;
+}
+#sumo-fase2-panel .f2-panel-kepala .f2-tab-bar {
+  flex: 1 1 100%;
+  margin: 0;
+  max-width: 100%;
+}

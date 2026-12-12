@@ -1791,10 +1791,10 @@ export function initFase2(depsMasuk: {
         <button type="button" class="f2-tombol-kecil" data-aksi="muat-ulang">Muat ulang data</button>
         <button type="button" class="f2-tombol-kecil" data-aksi="tutup-panel">Tutup</button>
       </div>
+      <nav class="f2-tab-bar" role="tablist" aria-label="Tab Fase 2">
+        ${TAB_DEF.map((t) => `<button type="button" class="f2-tab" role="tab" data-tab="${t.id}">${t.label}</button>`).join("")}
+      </nav>
     </div>
-    <nav class="f2-tab-bar" role="tablist" aria-label="Tab Fase 2">
-      ${TAB_DEF.map((t) => `<button type="button" class="f2-tab" role="tab" data-tab="${t.id}">${t.label}</button>`).join("")}
-    </nav>
     <div class="f2-panel-isi" id="sumo-fase2-isi"></div>`;
   document.body.appendChild(panelEl);
   isiEl = panelEl.querySelector<HTMLElement>("#sumo-fase2-isi");

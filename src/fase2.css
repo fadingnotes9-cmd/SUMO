@@ -35,7 +35,7 @@
      Tanpa dukungan blur, @supports di bawah menaikkan opasitas. */
   --f2-glass: rgba(255, 255, 255, 0.72);
   --f2-glass-strong: rgba(255, 255, 255, 0.86);
-  --f2-panel-bg: rgba(247, 249, 252, 0.82);
+  --f2-panel-bg: #f7f9fc;
   --f2-solid: #ffffff;
   --f2-solid-soft: #f2f5fa;
   --f2-fill: rgba(118, 128, 150, 0.12); /* isian segmented/input ala iOS */
@@ -65,7 +65,7 @@
     --f2-text-muted: #64748b;
     --f2-glass: rgba(28, 36, 52, 0.68);
     --f2-glass-strong: rgba(30, 39, 56, 0.86);
-    --f2-panel-bg: rgba(15, 20, 31, 0.84);
+    --f2-panel-bg: #0f141f;
     --f2-solid: #1b2334;
     --f2-solid-soft: #151b28;
     --f2-fill: rgba(148, 163, 184, 0.16);
@@ -85,7 +85,7 @@
   --f2-text-muted: #64748b;
   --f2-glass: rgba(28, 36, 52, 0.68);
   --f2-glass-strong: rgba(30, 39, 56, 0.86);
-  --f2-panel-bg: rgba(15, 20, 31, 0.84);
+  --f2-panel-bg: #0f141f;
   --f2-solid: #1b2334;
   --f2-solid-soft: #151b28;
   --f2-fill: rgba(148, 163, 184, 0.16);
@@ -837,7 +837,8 @@ button.f2-toggle[aria-pressed="true"] {
    terbesar di HP kentang), bayangan berat, dan animasi/
    transisi non-esensial. Permukaan jadi buram penuh.
    ============================================================ */
-html.f2-mode-lancar {
+html.f2-mode-lancar[data-theme],
+html.f2-mode-lancar:not([data-theme]) {
   --f2-glass: var(--f2-solid);
   --f2-glass-strong: var(--f2-solid);
   --f2-panel-bg: var(--f2-solid-soft);
@@ -1567,3 +1568,57 @@ html.f2-mode-lancar .f2-kunci-kartu {
     flex: 1 1 auto;
   }
 }
+
+/* ---------- 0.4.3: panel Kantor PEKAT, tidak tembus chat ----------
+   Keluhan Bagus 12 Des 2026 08:11 WIB: panel Keamanan/Cadangan
+   tembus pandang menimpa chat, teks bertumpukan. Penyebab: latar
+   panel kaca rgba(...,0.82-0.84) + backdrop-filter; blur tidak
+   bekerja andal di WebView Android, dan saat MODE LANCAR aktif
+   blur dimatikan sementara aturan html.f2-mode-lancar kalah
+   spesifik dari :root[data-theme="dark"] sehingga variabel pekat
+   mode lancar tertimpa lagi kaca transparan tema gelap.
+   Perbaikan: latar panel + layar kunci pekat penuh di semua tema
+   dan mode (normal/lancar), tanpa bergantung blur. Permukaan di
+   dalam panel ikut pekat agar tidak ada teks latar bocor. */
+#sumo-fase2-panel,
+.f2-panel,
+#sumo-fase2-lock,
+.f2-layar-kunci {
+  background: var(--f2-panel-bg) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  opacity: 1;
+  isolation: isolate;
+}
+
+#sumo-fase2-panel .f2-card,
+#sumo-fase2-panel .f2-item,
+#sumo-fase2-panel .f2-butir,
+#sumo-fase2-panel .f2-anggota,
+#sumo-fase2-panel .f2-member,
+#sumo-fase2-panel .f2-monitor-kartu,
+#sumo-fase2-panel .f2-rincian,
+#sumo-fase2-panel .f2-tugas,
+#sumo-fase2-panel button:not(.f2-tab):not(.f2-tombol-utama):not(.f2-btn-primary),
+#sumo-fase2-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+#sumo-fase2-panel select,
+#sumo-fase2-panel textarea,
+#sumo-fase2-lock .f2-card,
+#sumo-fase2-lock .f2-kunci-kartu,
+#sumo-fase2-lock input,
+#sumo-fase2-lock button:not(.f2-tombol-utama):not(.f2-btn-primary) {
+  background-color: var(--f2-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Kepala panel + tab bar menempel pekat saat panel digeser,
+   tombol Tutup selalu terlihat dan tidak tertimpa isi. */
+#sumo-fase2-panel .f2-panel-kepala {
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) * -1 - 20px);
+  z-index: 5;
+  background: var(--f2-panel-bg);
+  padding: 8px 0 10px;
+}
+

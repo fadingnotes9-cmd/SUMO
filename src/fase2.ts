@@ -51,7 +51,7 @@ import {
   terapkanImporAvatar,
 } from "./avatar";
 
-const VERSI_APLIKASI = "0.6.0";
+const VERSI_APLIKASI = "0.6.1";
 
 export interface Fase2Deps {
   invoke: (cmd: string, args?: any) => Promise<any>;
@@ -663,7 +663,7 @@ function renderKantor(snap: any): string {
 }
 
 /* ------------------------------------------------------------------ */
-/* Tab STATISTIK — aktivitas 7 hari + cek IP + mode jaga slot (0.6.0)  */
+/* Tab STATISTIK — aktivitas 7 hari + cek IP + mode jaga slot (0.6.1)  */
 /* ------------------------------------------------------------------ */
 
 interface HasilIp {

@@ -1,0 +1,503 @@
+/* SUMO 0.6.3 — skala desain profesional menyeluruh.
+ *
+ * Instruksi Bagus 12 Des 19:58: "yang profesional dong di logika
+ * semuanya untuk tampilan dan tempatnya, jangan asal sesuaikan semua
+ * ukuran dan tampilan agar profesional".
+ *
+ * Skala yang dipakai semua permukaan utama (daftar pesan, Kontak,
+ * chat grup + panel bawah, panel Kantor, lembar avatar/monitor,
+ * onboarding):
+ * - Jarak kelipatan 4: 4 / 8 / 12 / 16 / 20 / 24 / 32.
+ *   Tepi layar 16, antar elemen segrup 8-12, antar bagian 24.
+ * - Teks bertingkat jelas, tanpa pecahan: 12 keterangan,
+ *   13 sekunder, 15 isi/nama baris, 17 judul lembar/baris besar,
+ *   22 judul panel. Tidak ada 11,5 / 12,5 / 13,5 / 15,5 lagi
+ *   di permukaan utama.
+ * - Target sentuh >= 44px. Elemen visual boleh lebih ramping
+ *   (chip 32-36px) asal area sentuhnya diperluas ::after ke 44 —
+ *   pola yang sudah dipakai chip composer 0.4.3.
+ * - Elemen sejenis ukuran sama: avatar baris 44 di daftar pesan
+ *   DAN Kontak, avatar chat 36, tombol lembar 48, tombol panel 44,
+ *   radius kontrol 12 / kartu 16 / lembar 20 / pil 999.
+ * - Hierarki: aksi utama besar dan mudah dijangkau (kirim, tombol
+ *   lembar, FAB 44); peringatan sekunder tidak makan tempat
+ *   (bar saringan satu baris, catatan dilipat di balik ⓘ).
+ *
+ * Berkas ini lapisan penyesuaian terakhir (diimpor setelah
+ * styles.css); logika fitur tidak diubah. Panel Kantor dimuat
+ * belakangan (impor dinamis fase2), jadi aturan Kantor di sini
+ * memakai awalan #sumo-fase2-panel agar menang spesifik.
+ */
+
+/* ============ Daftar pesan (mobile) ============ */
+.wx-mobile .wx-mob-header {
+  height: 52px;
+  padding: 0 8px 0 16px;
+}
+.wx-mobile .wx-mob-header .mobile-im-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+/* Tombol + : visual 36, sentuh 44. */
+.mobile-plus-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+}
+.mobile-plus-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+}
+.wx-mobile .wx-mob-search-bar {
+  margin: 4px 16px 8px;
+  padding: 0 12px;
+  height: 40px;
+  border-radius: 12px;
+  gap: 8px;
+}
+.mobile-search-input {
+  font-size: 15px;
+}
+.wx-chat-filter-bar.is-mobile {
+  padding: 4px 16px 8px;
+  gap: 8px;
+}
+/* Pil filter: visual 32, sentuh 44. */
+.wx-chat-filter-bar.is-mobile .wx-chat-filter-pill {
+  position: relative;
+  height: 32px;
+  padding: 0 12px;
+  font-size: 13px;
+  border-radius: 999px;
+}
+.wx-chat-filter-bar.is-mobile .wx-chat-filter-pill::after,
+.wx-chat-filter-bar.is-mobile .wx-chat-filter-config-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+.wx-chat-filter-bar.is-mobile .wx-chat-filter-config-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+}
+.wx-mobile .wx-mob-chat-row {
+  gap: 12px;
+  padding: 12px 16px;
+  min-height: 72px;
+}
+.wx-mobile .wx-mob-chat-row + .wx-mob-chat-row::after {
+  left: 72px; /* 16 tepi + 44 avatar + 12 jarak */
+}
+.wx-mobile .wx-mob-chat-row .wx-chat-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+}
+.wx-mobile .wx-mob-chat-row .wx-chat-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.wx-mobile .wx-mob-chat-row .wx-chat-preview {
+  font-size: 13px;
+}
+.wx-mobile .wx-mob-chat-row .wx-chat-time {
+  font-size: 12px;
+}
+.wx-quota-strip {
+  gap: 8px;
+  margin-top: 4px;
+}
+.wx-quota-text {
+  font-size: 12px;
+}
+.mob-drag-handle {
+  width: 40px;
+  height: 44px;
+}
+/* Menu cepat: butir sentuh 44, radius selaras kontrol. */
+.wx-mobile .mobile-quick-menu {
+  border-radius: 12px;
+  padding: 4px;
+  min-width: 180px;
+}
+.wx-mobile .mobile-quick-item {
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+/* ============ Kontak / kartu akun (mobile) ============ */
+/* Tepi dan jarak sama persis dengan daftar pesan: 16 / 12. */
+.wx-mobile .qq-group-item,
+.wx-mobile .qq-ext-item,
+.wx-mobile .account-row {
+  padding: 12px 16px;
+}
+.mobile-shell .account-row {
+  gap: 12px;
+}
+.wx-mobile .wx-contact-avatar {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.wx-contact-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+.wx-contact-sub {
+  font-size: 13px;
+}
+.mobile-shell .action-icon-btn {
+  width: 36px;
+  height: 36px;
+}
+.wx-mobile .qq-section-head {
+  padding: 12px 16px;
+}
+.wx-mobile .me-profile-card {
+  padding: 16px;
+}
+.wx-mobile .me-cell {
+  padding: 12px 16px;
+  min-height: 52px;
+}
+
+/* ============ Navigasi bawah ============ */
+.wx-mobile .mobile-bottom-nav {
+  padding-top: 4px;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4px);
+}
+.mobile-nav-item {
+  min-height: 52px;
+  gap: 2px;
+  padding: 4px 0;
+}
+.mobile-nav-icon {
+  height: 24px;
+}
+.wx-mobile .mobile-nav-item {
+  font-size: 11px;
+}
+.mobile-nav-label {
+  font-size: 11px;
+}
+
+/* ============ Chat grup + panel bawah (mobile) ============ */
+.mobile-shell .group-messages {
+  padding: 16px 16px 72px;
+  gap: 12px;
+}
+.group-msg {
+  gap: 8px;
+  max-width: 88%;
+}
+.chat-user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.mobile-shell .group-bubble {
+  border-radius: 16px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.group-bubble.user {
+  border-top-right-radius: 4px;
+  border-bottom-right-radius: 16px;
+}
+.group-bubble.assistant {
+  border-top-left-radius: 4px;
+}
+.group-msg-name {
+  font-size: 13px;
+}
+.chat-time-divider span {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.group-empty-title {
+  font-size: 15px;
+}
+.group-empty-desc {
+  font-size: 13px;
+  line-height: 1.5;
+}
+/* Panel bawah: chip visual 36 sentuh 44 (sudah), kirim 40 sentuh 44. */
+.mobile-shell .group-send-btn {
+  position: relative;
+  font-size: 14px;
+  padding: 0 16px;
+}
+.mobile-shell .group-send-btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px 0;
+}
+.mobile-shell .composer-input-box .group-chat-input {
+  font-size: 15px;
+  padding: 10px 12px;
+}
+.mobile-group-back-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+}
+.mobile-group-back-btn::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+.group-quote-clear {
+  position: relative;
+  width: 32px;
+  height: 32px;
+}
+.group-quote-clear::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.chat-msg-actions .mini-link-btn {
+  min-height: 36px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+/* FAB Kantor: aksi utama, 44 penuh, tidak raksasa. */
+#sumo-fase2-fab,
+.f2-fab {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+@media (max-width: 767px) {
+  #sumo-fase2-fab,
+  .f2-fab {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+}
+
+/* ============ Panel Kantor (semua tab) ============ */
+#sumo-fase2-panel {
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 32px);
+  font-size: 15px;
+}
+#sumo-fase2-panel .f2-panel-judul,
+#sumo-fase2-panel .f2-title,
+#sumo-fase2-panel .f2-judul,
+#sumo-fase2-panel .f2-kepala-judul {
+  font-size: 22px;
+  line-height: 1.2;
+}
+#sumo-fase2-panel .f2-subtitle,
+#sumo-fase2-panel .f2-subjudul {
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+#sumo-fase2-panel .f2-judul-bagian {
+  font-size: 17px;
+  margin: 0 0 12px;
+}
+#sumo-fase2-panel .f2-judul-kecil {
+  font-size: 15px;
+  margin: 16px 0 8px;
+}
+#sumo-fase2-panel .f2-bagian {
+  margin: 0 auto 24px;
+}
+#sumo-fase2-panel .f2-card {
+  padding: 16px;
+  border-radius: 16px;
+}
+#sumo-fase2-panel .f2-item,
+#sumo-fase2-panel .f2-butir {
+  padding: 12px 16px;
+  border-radius: 16px;
+}
+#sumo-fase2-panel .f2-row,
+#sumo-fase2-panel .f2-baris {
+  gap: 8px;
+}
+#sumo-fase2-panel .f2-baris {
+  margin: 8px 0;
+}
+#sumo-fase2-panel .f2-list,
+#sumo-fase2-panel .f2-daftar {
+  gap: 8px;
+}
+#sumo-fase2-panel .f2-grid {
+  gap: 12px;
+}
+#sumo-fase2-panel .f2-label {
+  font-size: 13px;
+  margin: 12px 0 4px;
+}
+#sumo-fase2-panel .f2-catatan {
+  font-size: 13px;
+  line-height: 1.5;
+}
+#sumo-fase2-panel button {
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-size: 15px;
+}
+#sumo-fase2-panel .f2-tombol-kecil {
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-size: 13px;
+}
+#sumo-fase2-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+#sumo-fase2-panel select,
+#sumo-fase2-panel textarea {
+  border-radius: 12px;
+  padding: 12px 16px;
+}
+#sumo-fase2-panel .f2-tab {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+#sumo-fase2-panel .f2-tabs,
+#sumo-fase2-panel .f2-tab-bar {
+  border-radius: 16px;
+  padding: 4px;
+  gap: 4px;
+}
+#sumo-fase2-panel .f2-panel-kepala {
+  margin: 0 auto 12px;
+  row-gap: 8px;
+}
+#sumo-fase2-panel .f2-monitor-angka {
+  font-size: 28px;
+}
+#sumo-fase2-panel .f2-stat-baris {
+  gap: 8px;
+  padding: 4px 0;
+}
+#sumo-fase2-panel .f2-stat-rel {
+  height: 12px;
+}
+#sumo-fase2-panel .f2-stat-angka {
+  font-size: 12px;
+}
+#sumo-fase2-panel .f2-anggota .sumo-avatar {
+  width: 44px;
+  height: 44px;
+}
+#sumo-fase2-onboarding {
+  padding: 16px;
+}
+.f2-onboarding-kartu {
+  max-width: 420px;
+}
+
+/* ============ Lembar avatar & monitor token ============ */
+/* Dua lembar sejenis: ukuran dan jarak dibuat persis sama. */
+.sumo-avatar-kartu,
+.sumo-monitor-kartu {
+  border-radius: 20px 20px 0 0;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 720px) {
+  .sumo-avatar-kartu,
+  .sumo-monitor-kartu {
+    border-radius: 20px;
+  }
+}
+.sumo-avatar-judul,
+.sumo-monitor-judul {
+  font-size: 17px;
+}
+.sumo-avatar-sub,
+.sumo-monitor-subjudul {
+  font-size: 13px;
+  margin-top: 4px;
+}
+/* Tombol tutup: visual 40, sentuh 44. */
+.sumo-avatar-tutup,
+.sumo-monitor-tutup {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+}
+.sumo-avatar-tutup::after,
+.sumo-monitor-tutup::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+}
+.sumo-avatar-pratinjau {
+  width: 80px;
+  height: 80px;
+  font-size: 32px;
+}
+.sumo-avatar-pratinjau-baris {
+  padding: 16px 0 4px;
+}
+.sumo-avatar-label {
+  font-size: 13px;
+  margin: 16px 0 8px;
+}
+.sumo-avatar-catatan {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sumo-avatar-grid {
+  gap: 8px;
+}
+.sumo-avatar-aksi,
+.sumo-monitor-aksi {
+  gap: 8px;
+  margin-top: 16px;
+}
+.sumo-avatar-tombol,
+.sumo-monitor-tombol {
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.sumo-monitor-avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 20px;
+}
+.sumo-monitor-lencana {
+  font-size: 12px;
+  padding: 4px 8px;
+}
+.sumo-monitor-bagian {
+  margin-top: 16px;
+  padding: 16px;
+  border-radius: 16px;
+}
+.sumo-monitor-rel {
+  height: 8px;
+  margin-top: 8px;
+}
+.sumo-monitor-nilai {
+  margin-top: 8px;
+}
+.sumo-monitor-cap {
+  font-size: 12px;
+  margin: 16px 0 0;
+}
+.slot-status-label {
+  font-size: 11px;
+  padding: 2px 8px;
+}

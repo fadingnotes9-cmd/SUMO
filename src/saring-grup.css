@@ -1,38 +1,84 @@
 /* SUMO 0.6.2 — saringan pesan grup di tab pribadi.
+   0.6.3: bar dirampingkan satu baris (umpan balik Bagus: peringatan
+   "besar banget"); catatan batas jujur dilipat di balik tombol info.
    Panel pekat di semua tema/mode (pelajaran mode lancar 0.4.3):
    latar tidak bergantung blur. */
 .sg-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  margin: 8px 12px;
-  padding: 8px 12px;
-  border-radius: 14px;
+  gap: 2px 6px;
+  margin: 6px 12px;
+  padding: 3px 6px 3px 12px;
+  border-radius: 20px;
   border: 1px solid var(--border-strong, #d0dae7);
   background: var(--panel-bg, #f7f9fc);
   color: var(--text-main, #111827);
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.35;
 }
 .sg-bar-teks {
   flex: 1 1 auto;
   min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sg-bar-info {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted, #6b7280);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* Visual ramping 36, area sentuh 44 lewat ::after (skala 0.6.3). */
+.sg-bar-info::after,
+.sg-bar-tombol::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .sg-bar-tombol {
+  position: relative;
   flex: 0 0 auto;
-  min-height: 44px;
+  min-height: 36px;
   min-width: 44px;
-  padding: 8px 14px;
+  padding: 4px 12px;
   border-radius: 999px;
   border: 1px solid var(--border-strong, #d0dae7);
   background: var(--card-bg, #ffffff);
   color: var(--text-main, #111827);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
 }
 .sg-bar-tombol:active {
   transform: scale(0.97);
+}
+.sg-bar-catatan {
+  flex: 1 1 100%;
+  padding: 2px 6px 6px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-muted, #6b7280);
+}
+.sg-bar-tutup {
+  min-height: 28px;
+  min-width: 28px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
 }
 .sg-label-grup {
   display: inline-flex;

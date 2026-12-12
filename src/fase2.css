@@ -262,7 +262,7 @@
 
 /* ---------- Tipografi ---------- */
 .f2-title {
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1.15;
   font-weight: 750;
   letter-spacing: -0.022em;
@@ -905,7 +905,7 @@ html.f2-mode-lancar .f2-mandor {
 
 .f2-judul,
 .f2-kepala-judul {
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1.15;
   font-weight: 750;
   letter-spacing: -0.022em;
@@ -928,7 +928,7 @@ html.f2-mode-lancar .f2-mandor {
 }
 
 .f2-judul-bagian {
-  font-size: 20px;
+  font-size: 17px;
   line-height: 1.25;
   font-weight: 700;
   letter-spacing: -0.018em;
@@ -1398,7 +1398,7 @@ html.f2-mode-lancar .f2-tombol-utama {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 28px;
+  font-size: 22px;
   line-height: 1.15;
   font-weight: 750;
   letter-spacing: -0.022em;

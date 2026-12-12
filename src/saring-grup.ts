@@ -42,6 +42,7 @@ export interface GrupSaring {
 }
 
 const KUNCI_SAKLAR = "sumo.sembunyiPesanGrup.v1";
+const KUNCI_INFO = "sumo.infoSaringanGrup.v1";
 const KUNCI_SIDIK = "sumo.sidikJariGrup.v1";
 const MAKS_SIDIK = 3000;
 /* Isi terlalu pendek ("Siap.") tidak dipakai untuk pencocokan isi —
@@ -290,20 +291,45 @@ export function labelGrupHtml(): string {
   return `<span class="sg-label-grup" title="Pesan dari grup kantor">Grup</span>`;
 }
 
-/* Bar saklar + batas jujur. jumlahGrup = pesan grup terdeteksi di konteks ini. */
+/* Catatan batas jujur dilipat secara bawaan (umpan balik Bagus 12 Des
+ * 19:56: bar peringatan 0.6.2 "besar banget"). Yang dirampingkan
+ * peringatannya, bukan fungsinya: saklar tetap satu baris dan mudah
+ * ditemukan; penjelasan lengkap dibuka lewat tombol info ⓘ dan pilihan
+ * buka/tutupnya diingat. */
+export function infoSaringanTerbuka(): boolean {
+  try {
+    return localStorage.getItem(KUNCI_INFO) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function aturInfoSaringan(terbuka: boolean): void {
+  try {
+    localStorage.setItem(KUNCI_INFO, terbuka ? "1" : "0");
+  } catch {
+    /* abaikan */
+  }
+}
+
+/* Bar saklar ramping satu baris. jumlahGrup = pesan grup terdeteksi
+ * di konteks ini. */
 export function barSaringanGrupHtml(jumlahGrup: number): string {
   const sembunyi = sembunyikanPesanGrup();
+  const info = infoSaringanTerbuka();
   const status = sembunyi
     ? jumlahGrup > 0
-      ? `${jumlahGrup} pesan grup disembunyikan di tab pribadi`
-      : "Pesan grup disembunyikan di tab pribadi"
+      ? `${jumlahGrup} pesan grup disembunyikan`
+      : "Pesan grup disembunyikan"
     : jumlahGrup > 0
-      ? `${jumlahGrup} pesan grup ditampilkan di tab pribadi`
-      : "Pesan grup ditampilkan di tab pribadi";
+      ? `${jumlahGrup} pesan grup ditampilkan`
+      : "Pesan grup ditampilkan";
   return `
     <div class="sg-bar" role="group" aria-label="Saringan pesan grup">
-      <span class="sg-bar-teks">${status}. Penyaringan hanya tampilan di SUMO — di muse.ai resmi pesan grup tetap ada.</span>
+      <span class="sg-bar-teks">${status}</span>
+      <button class="sg-bar-info" data-saring-grup-info type="button" aria-expanded="${info}" aria-label="Penjelasan saringan pesan grup" title="Penjelasan">ⓘ</button>
       <button class="sg-bar-tombol" data-saring-grup-toggle type="button" aria-pressed="${sembunyi}">${sembunyi ? "Tampilkan" : "Sembunyikan"}</button>
+      ${info ? `<span class="sg-bar-catatan">Penyaringan hanya tampilan di SUMO — di muse.ai resmi pesan grup tetap ada sebagai chat pribadi. <button class="sg-bar-tutup" data-saring-grup-info type="button" aria-label="Tutup penjelasan">×</button></span>` : ""}
     </div>
   `;
 }
@@ -315,7 +341,16 @@ export function initSaringGrup(onChanged: () => void): void {
   if (saringTerpasang) return;
   saringTerpasang = true;
   document.addEventListener("click", (ev) => {
-    const el = (ev.target as HTMLElement | null)?.closest?.("[data-saring-grup-toggle]");
+    const target = ev.target as HTMLElement | null;
+    const info = target?.closest?.("[data-saring-grup-info]");
+    if (info) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      aturInfoSaringan(!infoSaringanTerbuka());
+      onChanged();
+      return;
+    }
+    const el = target?.closest?.("[data-saring-grup-toggle]");
     if (!el) return;
     ev.preventDefault();
     ev.stopPropagation();

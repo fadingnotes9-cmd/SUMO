@@ -30,3 +30,23 @@ const zhDir = new URL("values-zh/", destination);
 mkdirSync(zhDir, { recursive: true });
 const zhStringsPath = new URL("strings.xml", zhDir);
 writeFileSync(zhStringsPath, replaceLabels(strings, zhAppLabel));
+
+// Kunci allowBackup=false: data akun/sesi tidak boleh ikut cadangan
+// Android (adb backup / Auto Backup). Manifest gen dibuat ulang tiap
+// build, jadi tambalan dipasang di sini, bukan di berkas gen.
+const manifestPath = new URL(
+  "../src-tauri/gen/android/app/src/main/AndroidManifest.xml",
+  import.meta.url,
+);
+try {
+  const manifest = readFileSync(manifestPath, "utf8");
+  if (!manifest.includes("android:allowBackup")) {
+    const patched = manifest.replace(
+      /(<application\b[^>]*?)(\/?>)/,
+      '$1 android:allowBackup="false"$2',
+    );
+    if (patched !== manifest) writeFileSync(manifestPath, patched);
+  }
+} catch {
+  // gen/android belum ada (build desktop): lewati diam-diam.
+}
